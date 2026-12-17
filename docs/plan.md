@@ -5,132 +5,351 @@
 A character app that remembers what you talked about yesterday and, when you
 open it after a while, brings it up first. A character, not a chatbot: she is
 the same one after a restart and after a model swap. The name is the first
-thing she says when you open the app (おかえり, "welcome back").
+thing she says when you come in (おかえり, "welcome back").
 
 It makes no claim of real consciousness or feelings. The character is a new
 one, not ikiru's Ikumi. Until she is designed, develop with a placeholder Iki
 character, and keep everything about her in one file, as ikiru's
-`src/character.ts` does.
+`src/character.ts` does. Her `characterId` is fixed now and doesn't change
+when the placeholder is replaced, so memory carries over.
 
 ## 2. Starting point: don't build what exists
 
-Start by copying `examples/companion` from
-[charivo](https://github.com/zeikar/charivo) into this repo. Kept as is:
+Start from [ikiru](https://github.com/zeikar/ikiru)'s app shell: it is a
+standalone Next app on published `@charivo/*` packages, with the cascade brain
+(`useVtuberShow.ts`, `adapters/charivo-cascade-port.ts`), `@charivo/render-iki`,
+a Start button that unlocks audio, and a loopback caller check
+(`api/caller-check.ts`). Charivo's `examples/companion` is a monorepo example
+(`workspace:*` dependencies, a shared tsconfig), so it is not copied whole.
 
-- `src/memory/`: the `MemoryStore` interface, `MemoryFact` (invalidation and
-  supersede links), scored retrieval under a token budget, idempotent promotion
-  (`promote.ts`), the 10-turn checkpoint (`trigger.ts`), `RelationshipState`
-  (`lastSeenAt`, `sessionCount`, `rapport`)
-- `src/app/lib/`: the invariant persona, `buildSessionInstructions`, the date
-  and time block
-- The memory screen: list, add, delete
+From `examples/companion`, copy:
 
-Changed:
+- `src/memory/`: `MemoryFact` (without `embedding`, invalidation and
+  supersede links, since replaced facts are deleted), scored retrieval under a
+  token budget (recency and importance; the relevance term and
+  `queryEmbedding` go), the user-turn filter (`extract-facts.ts`)
+- `src/app/lib/`: the invariant persona and the date and time block, without
+  their `@charivo/realtime` and `relationship-guidance.ts` imports
+- The memory screen's UI, with its data layer rewritten over API routes
 
-| Now                       | Becomes                              | See                                                          |
-| ------------------------- | ------------------------------------ | ------------------------------------------------------------ |
-| OpenAI Realtime, no brain | cascade brain (`createCascadeBrain`) | ikiru `useVtuberShow.ts`, `adapters/charivo-cascade-port.ts` |
-| Live2D                    | `@charivo/render-iki`                | ikiru                                                        |
-| `localStorage` store      | SQLite                               | 4.2                                                          |
-| no-op extractor           | LLM extractor                        | 4.1                                                          |
+A SQLite store already existed: Charivo commit `9438a2f5` deleted
+`sqlite-memory-store.ts` (on `node:sqlite`) and its tests. Reuse its queries
+and tests from `9438a2f5^`, adapted to this plan's schema; leave out its
+embeddings, relationship fields, soft deletion, supersede links and schema
+migrations (there is no old database to migrate). Its `/api/memory` routes are
+not restored: they depend on `embedding.ts` and the old promotion. That commit
+also removed a vitest shim, since vite-node 2.1.x can't resolve `node:sqlite`;
+check the tests and Next's bundling of `node:sqlite` in the skeleton.
 
-The realtime session code and the webcam gaze are not brought over.
+Not brought over: the realtime session code and `useRealtimeSession.ts`, the
+webcam gaze, `LocalStorageMemoryStore` and `client-store.ts`,
+`decide-merge.ts`, `embedding.ts` and `promote.ts` (the LLM decides merges,
+4.2),
+`trigger.ts` (no checkpoints, 4.1), `relationship.ts` and
+`relationship-guidance.ts` (4.1), ikiru's avatar classifier on `/api/chat`
+and its `directionRole: "user"` override (4.3), and anything that calls out of
+the machine on its own (analytics, CDN fetches).
 
 ## 3. Decided
 
+- **A character engine, not an agent.** She owns the conversation loop, her
+  memory and when to speak. Work she can't do herself goes to outside agents
+  over A2A, later: the call is async, and its result comes back as
+  `brain.submit({ kind: "event", ... })`, which she tells in her own voice. An
+  agent is never her brain: an agent harness such as OpenClaw runs for
+  minutes, and Charivo's provider for it can't cancel a run, which would break
+  interruption and latency. An agent also brings its own memory and its own
+  idea of when to speak.
+- **The browser performs, the server decides.** The brain, TTS and rendering
+  run in the browser, as in ikiru. Sessions, memory, threads, the
+  speaking-first policy and the prompt live on the server. The chat route
+  adds her context (persona, memory, summaries, open threads, time) to the
+  browser's system message on every request, keeping the marker text Charivo
+  appends for directions and events, so a change, such as a deletion, applies
+  from the next line. The route also trims history to the context size. The
+  browser posts through an app-owned `LLMClient` (an interface in
+  `@charivo/core`) that sends each input's turn id and kind, so the route can
+  tell a user line from a cue. The browser only notices events (entry,
+  silence, a hidden or visible tab, leaving) and asks the server what to do.
 - **Cascade, typed input and TTS.** Realtime is remote-only, so it is not used.
-  The LLM is a `@charivo/llm` provider (a local OpenAI-compatible one included),
-  and TTS is local mlx-audio, as in ikiru. Voice input (STT) comes after the
-  MVP.
-- **No daemon.** Nothing runs while the app is closed. On open, her state is
-  computed from the time passed since `lastSeenAt`.
+  TTS is local mlx-audio, as in ikiru. Voice input (STT) comes after the MVP.
+- **The LLM is swappable: a hosted API or a local model.** Every LLM call (her
+  lines, closing a session, memory extraction) uses one LLM config (provider,
+  endpoint, model, context size) on the server. One setting covers all, so
+  choosing a local model keeps every transcript on the machine. Local models
+  are reached through an OpenAI-compatible endpoint (Ollama, LM Studio,
+  mlx-lm, llama.cpp). Charivo isn't ready for that yet; the gaps are in 4.6.
+- **Memory is swappable.** The app talks to memory only through the `Memory`
+  interface (4.2). The MVP ships one implementation, ours; another, such as an
+  open-source memory library, must be addable without touching the app and
+  passes the same contract tests. A backend is given the app's LLM as an
+  `LLMProvider`-shaped object (scripted in tests); a library that needs an
+  endpoint is given the config instead. One that can't use either can't be
+  used in local mode.
+- **Conversations are kept.** Every turn stays in SQLite after its session
+  closes. It never goes into a later conversation's prompt as is; the close
+  calls (extraction and summary) read it, through whichever LLM is configured.
+  It lets a failed close be retried with nothing lost, and lets a new memory
+  backend be filled from past conversations. The memory screen can delete it.
+- **No daemon.** Nothing is scheduled while the app is closed; the only work
+  after a tab goes is finishing that session's close, if the server is still
+  up. On open, her state is computed from the time passed since `lastSeenAt`.
 - **Rules decide, the LLM talks.** Whether to speak is a pure-function policy,
   as in ikiru's `director/policy.ts`. The LLM is called only once the policy
-  has decided to speak. While she sits idle, that is zero LLM calls.
+  has decided to speak.
 - **A gap in Charivo is fixed in Charivo and released,** not worked around
   here. While developing, link the local checkout.
-- **Servers bind to 127.0.0.1 only.** The database file lives in `.data/`
-  (gitignored).
-- **Sulking and clinging are allowed as part of her personality.** In return, a
-  setting turns off speaking first.
+- **Local only.** Servers bind to 127.0.0.1, and every route requires ikiru's
+  caller check (with a variant for GET and bodiless requests, which it refuses
+  today) and a loopback Host header, since any page in the browser can reach
+  loopback. The database file lives in `.data/` (gitignored), with its
+  schema version in `user_version`.
+- **One client at a time.** The open tab holds a lease it renews every few
+  seconds. A second tab is told she is open elsewhere and can take over; a
+  lease that stops being renewed (a tab closed uncleanly) expires, so a
+  restart is never locked out. Only the lease holder can close a session.
+- **Sulking and clinging are allowed as part of her personality,** derived
+  from the time passed. In return, a setting turns off speaking first.
 
 ## 4. What the MVP builds
 
-### 4.1 Closing a session (one LLM call)
+### 4.1 Sessions and closing them
 
-At each checkpoint and at the end of a session, one call over the transcript
-returns three things.
+Only a user line opens a session; a cue never does, whatever role it is sent
+in. Her unprompted lines in the current visit (a greeting, a silence remark)
+join the session the user's reply opens, so "it went fine" is stored with the
+question it answers; the ones nobody answered are dropped at the next entry.
 
-- **Facts**: plugged in where the `FactExtractor` is. The existing filter
-  (`extract-facts.ts`), which passes only candidates sourced from a user turn,
-  stays.
-- **Session summary**: fills `SessionRecord.summary`, which is always null
-  today.
-- **Open threads**: things left without an outcome ("the interview on Friday",
-  "the film for the weekend"). They are what she brings up first next time. A
-  thread closes once she has raised it or it is resolved.
+Turns get ids and times from the app, not from Charivo. A user line is written
+by the chat route before the LLM is called. Her line is written when its
+turn settles: completed, or cancelled after playback began. A line cut after
+playback began counts as heard in full, because for a plain string line
+Charivo can't say how much was heard. A line whose playback never began
+(`heardText === ""`) or whose speech failed, even partway, is never written. Only acknowledged writes are durable: a line lost with a closing
+tab before the server has it is lost.
 
-Memory keeps only what the user actually heard (`heardText`). The rest of a
-line that was cut off never happened. A closing tab can't be relied on, so a
-session also ends after N minutes without a word.
+A session ends after N minutes without a user line, when the tab is left
+(the browser sends a `pagehide` beacon, and the server, still running, closes
+it), or when the app is next opened and finds a session that was never closed.
+Closing runs in two steps:
 
-### 4.2 SQLite store
+1. **Bookkeeping, no LLM, one transaction.** `endedAt` is set to the last
+   turn's time, `lastSeenAt` becomes the later of itself and that time, and
+   `sessionCount` goes up. This can't fail on the model, so the time passed is
+   right even when the next step fails, and an old session closed late never
+   moves `lastSeenAt` back.
+2. **Memory, retried until done.** `memory.ingest` gets the session's turns.
+   Only once every chunk is ingested does one LLM call return:
+   - **Session summary**: fills `SessionRecord.summary`.
+   - **Open threads**: things left without an outcome ("the interview on
+     Friday", "the film for the weekend"). They are what she brings up first
+     next time. The call gets the threads opened before this session and
+     returns which of them it resolved, so a thread is not opened twice.
 
-Implement the existing `MemoryStore` interface on the Node side with
-`node:sqlite` (no dependency, FTS5 included). It holds facts, sessions,
-relationships and open threads. The existing
-`local-storage-memory-store.test.ts` becomes a contract test that both
-implementations pass. Retrieval uses the existing scoring, with FTS keyword
-matches as the relevance term.
+   The reply is validated (known thread ids, dates that parse); a malformed
+   one counts as a failure. One transaction writes the summary and threads and
+   marks the step done.
+
+   Step 2 is not one transaction: each ingested chunk stays committed, and a
+   retry picks up from the chunks not yet in the ledger.
+
+Inputs are cut to fit the configured context size: a long session is ingested
+in chunks, and its summary is built from per-chunk summaries. A failed
+summary call writes nothing. A failed step 2 is retried at the next entry and,
+while the app is open, on the next silence tick; after three failures, counted
+in SQLite, the session is marked stuck and the memory screen shows it with a
+retry button. Deleting a session's conversation stops its step 2: it is no
+longer retried, a run in progress is aborted and its unfinished results are
+discarded. Memory items it already wrote stay, as in 4.5.
+
+When a session's step 2 completes while the app stays open, the brain's
+history is cleared; the next session starts from the prompt, which now has the
+summary. Until then the history stays, so she doesn't forget the conversation
+while it is being summarized.
+
+A thread holds its text, its source session, an event date if it has one, an
+expiry, and when it was closed. It expires a while after its event date, or
+after a default lifetime without one. It closes when resolved, when she has
+raised it (4.3) in a line that was written, or when it expires.
+
+The relationship is `lastSeenAt`, `lastEntryAt` and `sessionCount` only;
+`rapport`, `addressStyle` and `flags` are not used in the MVP. `lastEntryAt`
+is set when she greets at entry, so a greeting nobody answered is not repeated
+with the same elapsed time. Sessions, summaries,
+threads and the relationship belong to the app, not to `Memory`: the policy
+reads them, and a swapped memory backend would not know about them.
+
+### 4.2 The `Memory` interface and our implementation
+
+The seam sits at the level open-source memory libraries work at (add a
+conversation, search, list, delete), not at the fact store, so one of them can
+be wrapped without adopting our fact model:
+
+```ts
+interface Memory {
+  /** A session's turns so far. Turns already ingested are skipped; earlier ones may be read as context. */
+  ingest(scope: MemoryScope, sessionId: string, turns: Turn[]): Promise<void>;
+  /** What to put in the prompt, within an estimated token budget. */
+  recall(scope: MemoryScope, opts: { now: number; budgetTokens: number }): Promise<MemoryItem[]>;
+  list(scope: MemoryScope): Promise<MemoryItem[]>;
+  add(scope: MemoryScope, text: string): Promise<MemoryItem>;
+  /** Permanent: the text is deleted, and ingesting the same turns again doesn't restore it. */
+  remove(scope: MemoryScope, id: string): Promise<void>;
+}
+type MemoryItem = { id: string; text: string; createdAt: number };
+```
+
+The contract tests, which every implementation passes, cover: ingesting the
+same turns twice adds nothing, a removed item does not come back when the same
+turns are ingested again, and `recall` stays within budget. They run against
+our implementation and an in-memory fake. Saying the same thing again in a
+later session may create a new item; that is remembering, not resurrection.
+
+Token budgets are estimates from one shared estimator that counts Korean and
+Japanese characters as roughly a token each; the existing
+`Math.ceil(length / 4)` undercounts them several times over. The prompt has
+separate budgets for `recall` and for summaries and threads.
+
+Our implementation is section 2's code on the restored SQLite store:
+
+- An ingest ledger keyed by (sessionId, turn id) records which turns have been
+  processed. A pass writes its facts and its ledger rows in one transaction,
+  so a crash can't apply a pass twice, and a failed or unparseable LLM reply
+  writes nothing.
+- The extractor is one LLM call per chunk. It sees the unprocessed turns, a
+  few earlier turns as context only, and the active facts within a budget. It
+  returns each candidate with its action: add, update (with the fact it
+  replaces) or retract (with the fact it retracts). This replaces
+  `decide-merge.ts`, its English-only retraction markers, and the hashed fake
+  embedder, which can't tell Korean or Japanese facts apart. `MemoryFact`
+  loses `embedding`. The reply is JSON parsed defensively, since local models
+  have no guaranteed JSON mode.
+- The reply is checked like the existing user-turn filter: a candidate must
+  cite an unprocessed user turn (not a context-only one), and an update or
+  retract must name a fact the extractor was shown. Anything else is dropped.
+- An update or retract is also dropped when the fact it targets is newer
+  than the candidate's source turn, so a stuck old session retried late can't
+  overwrite a newer correction.
+- Ids are random, not a hash of the text. `remove` deletes the row, and an
+  update or retract deletes the fact it replaces, so no hidden text stays
+  behind.
+- Retrieval keeps the existing recency and importance scoring. No keyword or
+  vector relevance in the MVP: there is no query at session start, and FTS5's
+  default tokenizer fails on Korean and Japanese.
 
 ### 4.3 Speaking first
 
-There are only two events.
+| Event                                                 | Policy input                                           | Outcome                                                           |
+| ----------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------- |
+| Entry: the click on the entry screen                  | time passed, last entry, open threads, time of day     | greets and raises a thread, or stays quiet if it just closed      |
+| The tab becomes visible after at least G minutes away | same as entry                                          | same as entry                                                     |
+| Open, visible and silent for M minutes                | time of the last line, her unanswered remarks in a row | one remark if the interval and the unanswered cap allow, or quiet |
 
-| Event                         | Policy input                                           | Outcome                                                         |
-| ----------------------------- | ------------------------------------------------------ | --------------------------------------------------------------- |
-| App opened                    | time passed, open threads, time of day                 | greets and raises a thread, or stays quiet if it just closed    |
-| Open and silent for N minutes | time of the last line, time of her last unprompted one | one remark if the interval limit allows, otherwise stays silent |
+The app opens on an entry screen. Its click unlocks audio (ikiru's
+`prepareAudio()`), so her first line can be heard; it is also the moment she
+says おかえり. Silence remarks stop while the tab is hidden and after K in a
+row go unanswered. M is shorter than the session timeout N.
 
-When the policy says speak, it goes through
-`brain.submit({ kind: "event", ... })`. Silence is a normal outcome. With the
-setting off, both events are ignored.
+On entry, the server first does step 1 for any unclosed session (fast, no
+LLM). Step 2 usually finished after the `pagehide` beacon; if it is still
+running, the server waits a bounded time while she shows as idle, then aborts
+it (so a local server that runs one request at a time is free for her
+greeting), leaves it for a retry and decides with what it has.
+
+When the policy says speak, it picks at most one thread. The cue goes to the
+brain as a `direction` with fixed text; the thread's text, which came from the
+user, goes in the request's untrusted data block, never into the cue. The
+server remembers which thread the cue was for and closes it when her line for
+that cue is written. Telling her to raise the thread first is part of the
+persona. A cue is dropped if the user has spoken since the policy decided, or
+while her reply to the user is in progress, so it never cuts that reply.
+Silence is a normal outcome. With the setting off, no event makes her speak.
 
 ### 4.4 Interruption
 
 User input is `brain.submit({ kind: "user" })`, and the brain cuts the line in
 progress. The result of a cut turn (`cancelled`) must not overwrite state or
-memory.
+memory beyond the rule in 4.1.
+
+### 4.5 The memory screen
+
+It lists, adds and deletes memory items; lists session summaries and open
+threads, each deletable; shows stuck sessions with a retry button; and can
+delete the kept conversations. Deleting removes that record from every later
+prompt. It doesn't chase the same information into other records: a summary
+that mentions a deleted item stays until it is deleted too, and a kept
+conversation can bring it back if it is ingested into a new backend.
+
+### 4.6 Charivo gaps, fixed first
+
+- OpenAI provider: no `baseURL`, temperature 0 can't be sent
+  (`temperature || 0.7`), a fixed 30-second timeout.
+- `RemoteLLMClient` in the browser: its own fixed 30-second timeout, so a slow
+  local reply fails even when the server allows it.
+- `LLMProvider.generateResponse` takes no `AbortSignal`, so an interrupted
+  reply keeps a local server busy.
+- A reply whose speech failed stays in the brain's history; only a cancelled
+  one with `heardText === ""` is rolled back.
+
+Each fix is checked through the whole path: a local reply that takes more
+than 30 seconds arrives, an interrupt frees the server, and the request after
+a failed line doesn't contain it. Whether an aborted request frees the server
+also depends on the local server cancelling on disconnect; check it for the
+one used in development.
 
 ## 5. Done when
 
 1. **Memory**: talk about something → quit → restart → bring it up, and she
-   knows what was said.
-2. **Welcome back**: quit with an open thread → open three days later (fake
-   clock) → she knows how long it has been and asks about that thread first.
-3. **Quiet**: left open and untouched, the app makes no LLM calls. The silence
-   event never exceeds its interval limit.
+   knows what was said. Also when the tab was closed mid-session.
+2. **Welcome back**: quit with an open thread → come back three days later
+   (fake clock) → at entry she knows how long it has been and asks about that
+   thread first. Also when the tab was closed right after talking, and when
+   the previous session's memory step failed: she still knows the time
+   passed.
+3. **Quiet**: left open and untouched, she makes no LLM calls except silence
+   remarks within their interval and unanswered cap, none while the tab is
+   hidden, and the close of the session the user left. Her remarks open no
+   session.
 4. **Interruption**: type while she is speaking → the line stops and she
    answers the new input.
 5. **Control**: with speaking first turned off, she never starts. A deleted
-   memory is in no later prompt.
+   memory item, summary or thread is in no later prompt, including later in
+   the same session.
+6. **Swappable**: switching the LLM between a hosted API and a local
+   OpenAI-compatible server is a config change. The `Memory` contract tests
+   pass against our implementation and the in-memory fake.
 
-Tests run on a fake clock and a mock LLM. None needs a paid API call.
+Tests run on a fake clock, injected timers and a mock LLM. None needs a paid
+API call. Nothing reads `Date.now()` or starts a raw timer directly. The entry
+flow is also checked once in a real browser with autoplay blocked.
 
 ## 6. Not building
 
 Each is decided separately if a real need shows up.
 
+- Calling outside agents (A2A), skills, tools
+- A second memory backend (the interface and contract tests are what make it
+  cheap later)
+- Rapport, address style, emotion, motivation or energy variables, activity
+  states such as `reading`
+- Knowing how much of a cut line was heard (streamed lines)
+- Checkpoints during a session
 - A shared runtime package, or changes to ikiru
-- Emotion, motivation or energy variables, or activity states such as `reading`
-- Real embeddings, a vector database
+- Real embeddings, a vector database, keyword search
 - Background running, notifications, a lifecycle state machine
-- Realtime voice, skills and outside agents, a native app, an inference server
-  of its own
+- Realtime voice, a native app, an inference server of its own
 
 ## 7. How to work
 
-Read the code named in section 2 first; where it differs from this document,
-the code wins. Order: a walking skeleton (an Iki character and a cascade
-conversation) → 4.2 → 4.1 → 4.3. Making the repo public and releasing a
-Charivo package need approval.
+Read the code named in section 2 first. Where this document describes that
+code wrongly, the code wins; where it deliberately changes the code's
+behavior, this document wins. Order:
+
+1. Walking skeleton: ikiru's shell, the placeholder character, the entry
+   screen, a cascade conversation, and the 4.6 fixes in Charivo
+2. The restored SQLite store and `Memory` (4.2)
+3. Sessions and closing them (4.1), the prompt built in the chat route
+4. Speaking first (4.3)
+5. The memory screen (4.5)
+
+Making the repo public and releasing a Charivo package need approval.

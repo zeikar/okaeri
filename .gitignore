@@ -10,3 +10,6 @@ next-env.d.ts
 
 # the character's memory (SQLite)
 /.data/
+
+# hyperclaude review artifacts
+/.hyperclaude/
