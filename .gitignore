@@ -1,0 +1,12 @@
+/node_modules
+/.next/
+/coverage
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+
+.env*
+!.env.example
+
+# the character's memory (SQLite)
+/.data/
