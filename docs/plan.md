@@ -290,6 +290,9 @@ conversation can bring it back if it is ingested into a new backend.
   reply keeps a local server busy.
 - A reply whose speech failed stays in the brain's history; only a cancelled
   one with `heardText === ""` is rolled back.
+- The Web Speech player, the fallback when local TTS is down, never sets
+  `utterance.lang`, so a browser in another language may read Korean with the
+  wrong voice. Not yet checked in a browser.
 
 Each fix is checked through the whole path: a local reply that takes more
 than 30 seconds arrives, an interrupt frees the server, and the request after

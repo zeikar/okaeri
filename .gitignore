@@ -13,3 +13,6 @@ next-env.d.ts
 
 # hyperclaude review artifacts
 /.hyperclaude/
+
+# Playwright MCP screenshots and logs
+/.playwright-mcp/
