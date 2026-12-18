@@ -27,31 +27,34 @@ export default function Home() {
         />
 
         {!companion.entered && (
-          // The entry screen. Its click is the user gesture that unlocks audio,
-          // so the first thing she says can be heard.
+          // Until she comes in by herself: loading, or open in another tab.
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-stone-50/80 backdrop-blur-sm">
-            {companion.elsewhere && (
-              <p className="text-[15px] text-stone-600">
-                She&apos;s open in another tab.
-              </p>
+            {companion.elsewhere ? (
+              <>
+                <p className="text-[15px] text-stone-600">
+                  She&apos;s open in another tab.
+                </p>
+                <button
+                  type="button"
+                  className="rounded-full bg-stone-800 px-8 py-3 text-lg text-white"
+                  onClick={() => void companion.enter(true)}
+                >
+                  Open here
+                </button>
+              </>
+            ) : (
+              // Loaded, she waits only for the page to be looked at.
+              loading && (
+                <p className="text-[15px] text-stone-500">
+                  {companion.error ? "Reload to try again." : "Loading…"}
+                </p>
+              )
             )}
-            <button
-              type="button"
-              className="rounded-full bg-stone-800 px-8 py-3 text-lg text-white disabled:bg-stone-300"
-              disabled={loading}
-              onClick={() => void companion.enter(companion.elsewhere)}
-            >
-              {loading
-                ? "Loading…"
-                : companion.elsewhere
-                  ? "Open here"
-                  : "ただいま"}
-            </button>
           </div>
         )}
 
-        {/* Above the entry screen too: what she remembers can be looked at
-            without coming in. */}
+        {/* Above the cover too: what she remembers can be looked at while
+            she is open in another tab. */}
         <button
           type="button"
           onClick={() => setMemoryOpen(true)}

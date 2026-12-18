@@ -11,7 +11,6 @@ import {
   createCharivo,
   getErrorMessage,
   type BrainInput,
-  type BuiltInTTSManager,
   type Charivo,
   type ConversationBrain,
   type RenderManager,
@@ -29,6 +28,7 @@ import {
   reportMoment,
   reportSettled,
 } from "../lib/server-reports";
+import { gateVoice, mayPlayAudio } from "../lib/audio-gate";
 import { loadTTSPlayer } from "../lib/tts-player";
 
 export type CompanionStatus = "loading" | "idle" | "thinking" | "speaking";
@@ -36,12 +36,14 @@ export type CompanionStatus = "loading" | "idle" | "thinking" | "speaking";
 /** What one run of the setup effect built; replaced whole on a remount. */
 interface Stage {
   brain: ConversationBrain;
-  tts: BuiltInTTSManager;
 }
 
 export interface Companion {
   status: CompanionStatus;
-  /** True once the entry click has unlocked audio; her greeting may follow. */
+  /**
+   * True once this tab has her: it comes in by itself when the stage is
+   * ready and the tab is seen, and her greeting may follow.
+   */
   entered: boolean;
   /**
    * She is open in another tab: entering was refused, or the other tab took
@@ -51,8 +53,9 @@ export interface Companion {
   caption: string;
   error: string | null;
   /**
-   * The entry click: unlocks audio, takes this tab's lease (from another tab
-   * with `takeOver`), then she greets if the server says so.
+   * Takes this tab's lease, from another tab with `takeOver` ("Open here"),
+   * then she greets if the server says so. Called by itself when the page
+   * is first looked at.
    */
   enter(takeOver?: boolean): Promise<void>;
   /** A typed line. It cuts her line in progress, since the latest input wins. */
@@ -78,8 +81,9 @@ export function useCompanion({
   const [silenceTicks, setSilenceTicks] = useState(0);
 
   const stageRef = useRef<Stage | null>(null);
-  // Read synchronously, so a double click cannot enter twice.
+  // Read synchronously, so she cannot enter twice at once.
   const enteringRef = useRef(false);
+  const takeOverAskedRef = useRef(false);
   // Read by callbacks that outlive a render: a cue that arrives after this
   // tab lost the lease is dropped.
   const enteredRef = useRef(false);
@@ -113,6 +117,7 @@ export function useCompanion({
     };
 
     const ttsTrial = new AbortController();
+    let removeGestureListeners = () => {};
 
     const setup = async () => {
       try {
@@ -168,7 +173,7 @@ export function useCompanion({
         // No await from here to the ready flag: once Charivo exists the
         // cleanup owns every manager through charivo.dispose(), and nothing
         // in between can be left half-built by a cleanup that runs mid-way.
-        const tts = createTTSManager(ttsPlayer);
+        const tts = gateVoice(createTTSManager(ttsPlayer));
         const instance = createCharivo({
           renderer: renderManager,
           brain,
@@ -189,7 +194,35 @@ export function useCompanion({
           setCaption(text);
         });
 
-        stageRef.current = { brain, tts };
+        // Her voice opens now if the page may already play sound, else at
+        // the user's first click, tap or key on the page; until then her
+        // lines are captions only. Only an event the browser counts as a
+        // gesture opens it (not Escape or a lone Shift, not a touch's
+        // pointerdown), since contexts made outside one stay suspended.
+        const openVoice = () => {
+          removeGestureListeners();
+          tts.prepareAudio().catch((prepareError: unknown) => {
+            console.error("Failed to open her voice:", prepareError);
+            if (!disposed) setError(getErrorMessage(prepareError));
+          });
+        };
+        const onGesture = () => {
+          if (navigator.userActivation && !navigator.userActivation.isActive)
+            return;
+          openVoice();
+        };
+        if (mayPlayAudio()) openVoice();
+        else {
+          const events = ["pointerdown", "pointerup", "keydown"] as const;
+          for (const type of events)
+            window.addEventListener(type, onGesture, true);
+          removeGestureListeners = () => {
+            for (const type of events)
+              window.removeEventListener(type, onGesture, true);
+          };
+        }
+
+        stageRef.current = { brain };
         setError(null);
         setReady(true);
       } catch (setupError) {
@@ -206,8 +239,8 @@ export function useCompanion({
     return () => {
       disposed = true;
       ttsTrial.abort();
+      removeGestureListeners();
       stageRef.current = null;
-      // A new stage needs its own entry click to unlock its audio.
       enteringRef.current = false;
       enteredRef.current = false;
       setEntered(false);
@@ -229,7 +262,7 @@ export function useCompanion({
   }, [canvasContainerRef, tab]);
 
   // Another tab took her over: she stops, and this tab goes back to its
-  // entry screen, which offers to take her back.
+  // cover, which offers to take her back.
   const lose = useCallback(() => {
     if (!enteredRef.current) return;
     enteredRef.current = false;
@@ -271,7 +304,7 @@ export function useCompanion({
         setWaiting(false);
         if (result.status === "failed") {
           console.error(`Her line failed at ${result.stage}:`, result.error);
-          // Refused because another tab took her over: the entry screen
+          // Refused because another tab took her over: the cover
           // already says so. The chat client doesn't say why a request was
           // refused, so the lease is checked now rather than at its renewal.
           if (enteredRef.current) setError(result.error.message);
@@ -322,28 +355,29 @@ export function useCompanion({
   const enter = useCallback(
     async (takeOver = false) => {
       const stage = stageRef.current;
-      if (!stage || enteringRef.current) return;
+      if (!stage) return;
+      if (enteringRef.current) {
+        // "Open here" clicked while a plain try (on focus) is in flight:
+        // taken up if that try is refused. Once she is here, there is
+        // nothing to take.
+        if (takeOver && !enteredRef.current) takeOverAskedRef.current = true;
+        return;
+      }
       enteringRef.current = true;
-      try {
-        // The click is the user gesture the browser needs before it plays audio.
-        await stage.tts.prepareAudio();
-      } catch (prepareError) {
-        enteringRef.current = false;
-        setError(getErrorMessage(prepareError));
-        return;
-      }
-      if (stageRef.current !== stage) {
-        enteringRef.current = false;
-        return;
-      }
       // Without an answer she is let in: the entry that follows keeps the lease
       // if no other tab took it last, and otherwise sends her back here.
       let held = true;
-      try {
-        held = await claimLease(tab, "claim", takeOver);
-      } catch (claimError) {
-        console.error("Failed to claim the lease:", claimError);
+      let take = takeOver;
+      for (;;) {
+        try {
+          held = await claimLease(tab, "claim", take);
+        } catch (claimError) {
+          console.error("Failed to claim the lease:", claimError);
+        }
+        if (held || take || !takeOverAskedRef.current) break;
+        take = true;
       }
+      takeOverAskedRef.current = false;
       if (stageRef.current !== stage || !held) {
         enteringRef.current = false;
         setElsewhere(!held);
@@ -359,6 +393,29 @@ export function useCompanion({
     },
     [speakIfCued, tab],
   );
+
+  // She comes in by herself once the stage is ready and the page is looked
+  // at: visible and focused, so a tab opened in the background or a window
+  // left behind others doesn't start a visit nobody sees. A tab she is open
+  // elsewhere for tries again, never taking her, each time it is focused,
+  // so it comes in once the other tab has closed.
+  useEffect(() => {
+    if (!ready || entered) return;
+    const lookedAt = () => !document.hidden && document.hasFocus();
+    if (!elsewhere && lookedAt()) {
+      void enter();
+      return;
+    }
+    const onLook = () => {
+      if (lookedAt()) void enter();
+    };
+    window.addEventListener("focus", onLook);
+    document.addEventListener("visibilitychange", onLook);
+    return () => {
+      window.removeEventListener("focus", onLook);
+      document.removeEventListener("visibilitychange", onLook);
+    };
+  }, [ready, entered, elsewhere, enter]);
 
   // The lease is renewed while she is open here.
   useEffect(() => {

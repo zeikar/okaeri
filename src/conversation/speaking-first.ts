@@ -63,8 +63,8 @@ export class SpeakingFirst {
   }
 
   /**
-   * The entry click: closes what the last visit left, then decides. Returns
-   * the cue for her greeting, or null for none.
+   * The entry (the page opened and seen): closes what the last visit left,
+   * then decides. Returns the cue for her greeting, or null for none.
    */
   async enter(): Promise<string | null> {
     const { conversations } = this.options;

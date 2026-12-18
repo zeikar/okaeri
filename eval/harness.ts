@@ -59,9 +59,8 @@ export type Run = {
  */
 function scriptedGreeting(cue: string): string {
   if (cue === FIRST_MEETING_CUE) return "안녕! 나 카에리야, 반가워.";
-  if (cue.endsWith(RETURN_WITH_THREAD_CUE))
-    return "おかえり! 그건 어떻게 됐어?";
-  return "おかえり!";
+  if (cue.endsWith(RETURN_WITH_THREAD_CUE)) return "왔구나! 그건 어떻게 됐어?";
+  return "왔구나!";
 }
 /** How long one scripted line takes, hers included. */
 const LINE_MS = 80_000;

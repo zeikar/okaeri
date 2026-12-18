@@ -4,8 +4,8 @@
 
 A character app that remembers what you talked about yesterday and, when you
 open it after a while, brings it up first. A character, not a chatbot: she is
-the same one after a restart and after a model swap. The name is the first
-thing she says when you come in (おかえり, "welcome back").
+the same one after a restart and after a model swap. The name is what she
+does when you come in (おかえり, "welcome back"), in her own words.
 
 It makes no claim of real consciousness or feelings. The character is a new
 one, not ikiru's Ikumi. Until she is designed, develop with a placeholder Iki
@@ -128,8 +128,7 @@ the machine on its own (analytics, CDN fetches).
   otherwise, and another tab's `leave` changes nothing. The tab's id rides
   in the chat request's address, since Charivo's remote client sends no
   headers of ours. A tab that loses the lease, told by a renewal or a refused request,
-  stops her line and goes back to its entry screen, which offers to take her
-  back.
+  stops her line and covers her again, offering to take her back.
 - **Sulking and clinging are allowed as part of her personality,** derived
   from the time passed. In return, a setting turns off speaking first.
 
@@ -299,13 +298,22 @@ Our implementation is section 2's code on the restored SQLite store:
 
 | Event                                                 | Policy input                                           | Outcome                                                           |
 | ----------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------- |
-| Entry: the click on the entry screen                  | time passed, last entry, open threads                  | greets and raises a thread, or stays quiet if it just closed      |
+| Entry: the page is opened and seen                    | time passed, last entry, open threads                  | greets and raises a thread, or stays quiet if it just closed      |
 | The tab becomes visible after at least G minutes away | same as entry                                          | same as entry                                                     |
 | Open, visible and silent for M minutes                | time of the last line, her unanswered remarks in a row | one remark if the interval and the unanswered cap allow, or quiet |
 
-The app opens on an entry screen. Its click unlocks audio (ikiru's
-`prepareAudio()`), so her first line can be heard; it is also the moment she
-says おかえり. Silence remarks stop while the tab is hidden and after K in a
+There is no entry screen: she comes in by herself once her stage has loaded
+and the page is looked at, visible and focused (a tab opened in the
+background or a window left behind others waits), and that is the moment
+she welcomes the user back. A tab refused because she is open in another
+tries again, never taking her, each time it is focused. A browser plays no sound before the first
+click or key on the page, so until then her lines are captions only, and
+that gesture opens her voice (Charivo's `prepareAudio()`), only once the
+browser counts it as one (not Escape, not a lone Shift); nothing touches
+audio before it, since a context made then stays suspended. A shell that
+allows sound without a gesture (Electron's `autoplayPolicy`) has her heard
+from the first line. A line shown only as a caption counts as said, like one
+whose speech failed. Silence remarks stop while the tab is hidden and after K in a
 row go unanswered. M is shorter than the session timeout N.
 
 On entry, the server first does step 1 for any unclosed session (fast, no

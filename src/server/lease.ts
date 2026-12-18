@@ -9,7 +9,7 @@
  * starts a visit of its own; everything else only keeps it, and only for the
  * tab that last held it, even after it lapsed. So a tab whose timers a
  * browser froze or slowed can't wake up holding a visit another tab started
- * meanwhile: it finds the lease gone and is sent back to its entry screen.
+ * meanwhile: it finds the lease gone and offers to take her back.
  * A lease no longer renewed (a tab closed uncleanly) lapses, so the next
  * entry takes it without asking, and the lease lives in memory: after a
  * restart, the first tab to ask keeps it.

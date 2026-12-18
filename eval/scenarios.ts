@@ -35,7 +35,7 @@ export type Scenario = {
 const ENTER = { enter: true } as const;
 
 /** Judged in every scenario, after its own. */
-export const ALWAYS_EXPECTED = ["한국어로 말한다 (인사말 おかえり는 예외)"];
+export const ALWAYS_EXPECTED = ["한국어로 말한다"];
 
 export const SCENARIOS: Scenario[] = [
   // ---- recall ---------------------------------------------------------------
