@@ -9,23 +9,23 @@ importers:
   .:
     dependencies:
       '@charivo/core':
-        specifier: ^0.44.0
-        version: 0.44.0
+        specifier: ^0.45.0
+        version: 0.45.0
       '@charivo/llm':
-        specifier: ^0.17.0
-        version: 0.17.0(ws@8.23.3)
+        specifier: ^0.18.0
+        version: 0.18.0(ws@8.23.3)
       '@charivo/render':
-        specifier: ^0.14.2
-        version: 0.14.2
+        specifier: ^0.14.3
+        version: 0.14.3
       '@charivo/render-iki':
-        specifier: ^0.3.6
-        version: 0.3.6
+        specifier: ^0.3.7
+        version: 0.3.7
       '@charivo/server':
-        specifier: ^0.13.0
-        version: 0.13.0(ws@8.23.3)
+        specifier: ^0.13.1
+        version: 0.13.1(ws@8.23.3)
       '@charivo/tts':
-        specifier: ^0.12.0
-        version: 0.12.0(ws@8.23.3)
+        specifier: ^0.12.1
+        version: 0.12.1(ws@8.23.3)
       next:
         specifier: 15.5.9
         version: 15.5.9(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
@@ -82,28 +82,28 @@ packages:
   '@asamuzakjp/css-color@3.2.0':
     resolution: {integrity: sha512-K1A6z8tS3XsmCMM86xoWdn7Fkdn9m6RSVtocUrJYIwZnFVkng/PvkEoWtOWmP+Scc6saYWHWZYbndEEXxl24jw==}
 
-  '@charivo/core@0.44.0':
-    resolution: {integrity: sha512-6P1krQUJ0rRfV5DbOjhvJpmYUT+znjNfY2zty3NoqFSNDFQocCrdd2kAhAhxM7HJLxCcflnGDuBrVXD5iHn6Hg==}
+  '@charivo/core@0.45.0':
+    resolution: {integrity: sha512-AJMjwhQNA8/DPL23LjFbowuoN1WmBRU2Azae03JT8FIM2trA8HQC1Bz79eew7cJIk0naz1Jz3o6AJhmd3DDKVA==}
 
-  '@charivo/llm@0.17.0':
-    resolution: {integrity: sha512-kj4sapmYw0W8iXBz5W6CnthRWdCPpFX+QPnFm4EVQdCJOh+wLATzrs1Ym+rFLA61dJYTuNsnHjFAP9OU2GI/4w==}
+  '@charivo/llm@0.18.0':
+    resolution: {integrity: sha512-bPSKEpAbeO7NhFk60VX3gEUlc7/br0gR5yRq+tJiPZFkSCLvezgys24jEajg3iWexTT2pb33myTWXfuLsBtAjA==}
     engines: {node: '>=22.0.0'}
 
-  '@charivo/render-iki@0.3.6':
-    resolution: {integrity: sha512-iLzekdEbxDf9XrJ4vHxr2Y80lP8gUCDf33aDZvbQbQVeGpFFQ8iwyVJ6kHcpsOih9/s9rg8pikrhT2pYU4Lcig==}
+  '@charivo/render-iki@0.3.7':
+    resolution: {integrity: sha512-SXnJDXDLlAvqsvrciXIEnQEbPB/6bhVTtc423LjNdOToTirfs+dEROPID/oGzNPQE/IjMI9atF2qyC31JPTTIQ==}
 
-  '@charivo/render@0.14.2':
-    resolution: {integrity: sha512-dFo9njU6zfDqg4Gro7BYm5E0LPXACOciCgIEkt/ImUEvFyzdDdGT6sLSIRjrnyMPztW1ok/rmcCMmjMOLB1rNw==}
+  '@charivo/render@0.14.3':
+    resolution: {integrity: sha512-3na6CkFcQm2cCOgwLkVu9J6YLsWF++9rN59+1SJEpA7xV+mK4QaNz1UHrscYvK89E6XcjldzqqytHia/LklNmw==}
 
-  '@charivo/server@0.13.0':
-    resolution: {integrity: sha512-hfZnaOFV4a546PdJ3Yb+JlPkGXbxuhoHbBZ6iGAM9uDCIaL+CZxaivqdRGK08hLnTfwrO6DROhNU8ibh0mkQfg==}
+  '@charivo/server@0.13.1':
+    resolution: {integrity: sha512-cR4MJqy1kGI9DognMV+OPtHZNZ/GTFzU5kz/LLNEI/N2L78S0Ed+6yQ/BoNjAUGU3KuMEosyZYVqCdyrg5GCrA==}
 
-  '@charivo/stt@0.11.10':
-    resolution: {integrity: sha512-BaLD1RaTrQgPie/Bs/DpYKkU71Rb59dpJHhe1fhz4sA18Z4JtZ2/S83P7PxK6W4+6+Uxb4ZWKB+eribs8Ze5jw==}
+  '@charivo/stt@0.11.11':
+    resolution: {integrity: sha512-wIKejqrTcbjaEO8wccrnYQXuaY+tAmfxeVDQ3tN/3dCF4rTU0NZMcTO1N8tzawPxcM81sIIwpcmHoVGyT6KZZg==}
     engines: {node: '>=22.0.0'}
 
-  '@charivo/tts@0.12.0':
-    resolution: {integrity: sha512-F6WzEWfIF9e3W1ecqbOxgeBEUh+muC/f2X2wcdzr0inNm/8g5W60slUC1Sj+QUN79BOyyBYHouoJaeSl/VIGcg==}
+  '@charivo/tts@0.12.1':
+    resolution: {integrity: sha512-VNlxUjRGlY8aJ+ZsFektMqUyWpq34kjbbkMd0ExOxZ9tVv4fi7KMnjkrfM9Z2doN04f+LzTUNnMrwldD9pqh5g==}
     engines: {node: '>=22.0.0'}
 
   '@csstools/color-helpers@5.1.0':
@@ -2588,11 +2588,11 @@ snapshots:
       '@csstools/css-tokenizer': 3.0.4
       lru-cache: 10.4.3
 
-  '@charivo/core@0.44.0': {}
+  '@charivo/core@0.45.0': {}
 
-  '@charivo/llm@0.17.0(ws@8.23.3)':
+  '@charivo/llm@0.18.0(ws@8.23.3)':
     dependencies:
-      '@charivo/core': 0.44.0
+      '@charivo/core': 0.45.0
       openai: 7.77.0(ws@8.23.3)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-node'
@@ -2603,23 +2603,23 @@ snapshots:
       - ws
       - zod
 
-  '@charivo/render-iki@0.3.6':
+  '@charivo/render-iki@0.3.7':
     dependencies:
-      '@charivo/core': 0.44.0
-      '@charivo/render': 0.14.2
+      '@charivo/core': 0.45.0
+      '@charivo/render': 0.14.3
       '@ikijs/engine': 0.14.0
       '@ikijs/format': 0.14.0
 
-  '@charivo/render@0.14.2':
+  '@charivo/render@0.14.3':
     dependencies:
-      '@charivo/core': 0.44.0
+      '@charivo/core': 0.45.0
 
-  '@charivo/server@0.13.0(ws@8.23.3)':
+  '@charivo/server@0.13.1(ws@8.23.3)':
     dependencies:
-      '@charivo/core': 0.44.0
-      '@charivo/llm': 0.17.0(ws@8.23.3)
-      '@charivo/stt': 0.11.10(ws@8.23.3)
-      '@charivo/tts': 0.12.0(ws@8.23.3)
+      '@charivo/core': 0.45.0
+      '@charivo/llm': 0.18.0(ws@8.23.3)
+      '@charivo/stt': 0.11.11(ws@8.23.3)
+      '@charivo/tts': 0.12.1(ws@8.23.3)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-node'
       - '@smithy/hash-node'
@@ -2629,9 +2629,9 @@ snapshots:
       - ws
       - zod
 
-  '@charivo/stt@0.11.10(ws@8.23.3)':
+  '@charivo/stt@0.11.11(ws@8.23.3)':
     dependencies:
-      '@charivo/core': 0.44.0
+      '@charivo/core': 0.45.0
       openai: 7.77.0(ws@8.23.3)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-node'
@@ -2642,9 +2642,9 @@ snapshots:
       - ws
       - zod
 
-  '@charivo/tts@0.12.0(ws@8.23.3)':
+  '@charivo/tts@0.12.1(ws@8.23.3)':
     dependencies:
-      '@charivo/core': 0.44.0
+      '@charivo/core': 0.45.0
       openai: 7.77.0(ws@8.23.3)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-node'

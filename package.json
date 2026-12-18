@@ -14,12 +14,12 @@
     "tts": "uvx --python 3.12 --from 'mlx-audio[server]==0.6.9' mlx_audio.server --host 127.0.0.1 --port 8000 --allowed-origins http://127.0.0.1:3003 --log-dir /tmp/okaeri-tts"
   },
   "dependencies": {
-    "@charivo/core": "^0.44.0",
-    "@charivo/llm": "^0.17.0",
-    "@charivo/render": "^0.14.2",
-    "@charivo/render-iki": "^0.3.6",
-    "@charivo/server": "^0.13.0",
-    "@charivo/tts": "^0.12.0",
+    "@charivo/core": "^0.45.0",
+    "@charivo/llm": "^0.18.0",
+    "@charivo/render": "^0.14.3",
+    "@charivo/render-iki": "^0.3.7",
+    "@charivo/server": "^0.13.1",
+    "@charivo/tts": "^0.12.1",
     "next": "15.5.9",
     "react": "19.1.0",
     "react-dom": "19.1.0"
