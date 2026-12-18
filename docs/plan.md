@@ -24,7 +24,7 @@ a Start button that unlocks audio, and a loopback caller check
 
 From `examples/companion`, copy:
 
-- `src/memory/`: `MemoryFact` (without `embedding`, invalidation and
+- `src/memory/`: `MemoryFact` (without `embedding`, `kind`, invalidation and
   supersede links, since replaced facts are deleted), scored retrieval under a
   token budget (recency and importance; the relevance term and
   `queryEmbedding` go), the user-turn filter (`extract-facts.ts`)
@@ -39,7 +39,7 @@ embeddings, relationship fields, soft deletion, supersede links and schema
 migrations (there is no old database to migrate). Its `/api/memory` routes are
 not restored: they depend on `embedding.ts` and the old promotion. That commit
 also removed a vitest shim, since vite-node 2.1.x can't resolve `node:sqlite`;
-check the tests and Next's bundling of `node:sqlite` in the skeleton.
+it is back in `vitest.config.ts`. Next bundles `node:sqlite` as it is.
 
 Not brought over: the realtime session code and `useRealtimeSession.ts`, the
 webcam gaze, `LocalStorageMemoryStore` and `client-store.ts`,
@@ -191,7 +191,7 @@ be wrapped without adopting our fact model:
 ```ts
 interface Memory {
   /** A session's turns so far. Turns already ingested are skipped; earlier ones may be read as context. */
-  ingest(scope: MemoryScope, sessionId: string, turns: Turn[]): Promise<void>;
+  ingest(scope: MemoryScope, sessionId: string, turns: Turn[], opts?: { signal?: AbortSignal }): Promise<void>;
   /** What to put in the prompt, within an estimated token budget. */
   recall(scope: MemoryScope, opts: { now: number; budgetTokens: number }): Promise<MemoryItem[]>;
   list(scope: MemoryScope): Promise<MemoryItem[]>;
@@ -235,7 +235,13 @@ Our implementation is section 2's code on the restored SQLite store:
   overwrite a newer correction.
 - Ids are random, not a hash of the text. `remove` deletes the row, and an
   update or retract deletes the fact it replaces, so no hidden text stays
-  behind.
+  behind (`secure_delete` overwrites it in the file too).
+- The prompt gives notes and lines short ids (`n1`, `t1`), mapped back after:
+  a small model copies a long random id wrongly. A reply whose items all have
+  the wrong shape is a failure, not a session with nothing to remember.
+- Passes over one session run one at a time; a pass that finds its turns
+  ingested meanwhile (another connection) writes nothing and fails, to be
+  retried.
 - Retrieval keeps the existing recency and importance scoring. No keyword or
   vector relevance in the MVP: there is no query at session start, and FTS5's
   default tokenizer fails on Korean and Japanese.
