@@ -2,7 +2,9 @@ import { CharivoProviderError, type BrainTurnResult } from "@charivo/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  claimLease,
   heardLine,
+  OpenElsewhereError,
   reportMoment,
   reportLeaving,
   reportSettled,
@@ -63,9 +65,9 @@ describe("reports", () => {
     const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    reportSettled("user-1-1", { status: "completed", text: "hi" });
-    reportSettled("event-1-2", { status: "silent" });
-    await reportLeaving();
+    reportSettled("tab-1", "user-1-1", { status: "completed", text: "hi" });
+    reportSettled("tab-1", "event-1-2", { status: "silent" });
+    await reportLeaving("tab-1");
 
     expect(fetchMock.mock.calls).toEqual([
       [
@@ -73,14 +75,18 @@ describe("reports", () => {
         expect.objectContaining({
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ inputId: "user-1-1", heard: true }),
+          body: JSON.stringify({
+            tab: "tab-1",
+            inputId: "user-1-1",
+            heard: true,
+          }),
           keepalive: true,
         }),
       ],
       [
         "/api/visit",
         expect.objectContaining({
-          body: JSON.stringify({ event: "leave" }),
+          body: JSON.stringify({ tab: "tab-1", event: "leave" }),
           keepalive: true,
         }),
       ],
@@ -92,7 +98,34 @@ describe("reports", () => {
       "fetch",
       vi.fn(async () => new Response("{}", { status: 500 })),
     );
-    await expect(reportMoment("enter")).rejects.toThrow("answered 500");
+    await expect(reportMoment("tab-1", "enter")).rejects.toThrow(
+      "answered 500",
+    );
+  });
+
+  it("says so when another tab holds her", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}", { status: 409 })),
+    );
+    await expect(reportMoment("tab-1", "silence")).rejects.toBeInstanceOf(
+      OpenElsewhereError,
+    );
+  });
+
+  it.each([
+    ['{"success": true, "held": true}', true],
+    ['{"success": true, "held": false}', false],
+  ])("reads whether the lease is held from %s", async (body, held) => {
+    const fetchMock = vi.fn(async () => new Response(body, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await claimLease("tab-1", "claim", true)).toBe(held);
+    expect(fetchMock.mock.calls[0]).toEqual([
+      "/api/visit",
+      expect.objectContaining({
+        body: JSON.stringify({ tab: "tab-1", event: "claim", takeOver: true }),
+      }),
+    ]);
   });
 
   it.each([
@@ -104,6 +137,6 @@ describe("reports", () => {
       "fetch",
       vi.fn(async () => new Response(body, { status: 200 })),
     );
-    expect(await reportMoment("silence")).toBe(cue);
+    expect(await reportMoment("tab-1", "silence")).toBe(cue);
   });
 });

@@ -117,6 +117,19 @@ the machine on its own (analytics, CDN fetches).
   seconds. A second tab is told she is open elsewhere and can take over; a
   lease that stops being renewed (a tab closed uncleanly) expires, so a
   restart is never locked out. Only the lease holder can close a session.
+  The lease is kept in memory and renewed every 5 seconds. Only an entry
+  takes it, without asking when it is free or 90 seconds past its last
+  renewal (longer than a hidden tab's slowed timers), and an entry starts a
+  visit of its own. Every other request only keeps it, and only for the tab
+  that last took it, even after it lapsed: a tab whose timers were frozen
+  can't wake up holding a visit another tab started meanwhile. A tab that
+  leaves frees it; after a restart the first tab to ask keeps it. The
+  conversation routes (chat, settled, visit) serve only the holder, with 409
+  otherwise, and another tab's `leave` changes nothing. The tab's id rides
+  in the chat request's address, since Charivo's remote client sends no
+  headers of ours. A tab that loses the lease, told by a renewal or a refused request,
+  stops her line and goes back to its entry screen, which offers to take her
+  back.
 - **Sulking and clinging are allowed as part of her personality,** derived
   from the time passed. In return, a setting turns off speaking first.
 

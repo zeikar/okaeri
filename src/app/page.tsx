@@ -26,14 +26,23 @@ export default function Home() {
         {!companion.entered && (
           // The entry screen. Its click is the user gesture that unlocks audio,
           // so the first thing she says can be heard.
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-stone-50/80 backdrop-blur-sm">
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-stone-50/80 backdrop-blur-sm">
+            {companion.elsewhere && (
+              <p className="text-[15px] text-stone-600">
+                She&apos;s open in another tab.
+              </p>
+            )}
             <button
               type="button"
               className="rounded-full bg-stone-800 px-8 py-3 text-lg text-white disabled:bg-stone-300"
               disabled={loading}
-              onClick={() => void companion.enter()}
+              onClick={() => void companion.enter(companion.elsewhere)}
             >
-              {loading ? "Loading…" : "ただいま"}
+              {loading
+                ? "Loading…"
+                : companion.elsewhere
+                  ? "Open here"
+                  : "ただいま"}
             </button>
           </div>
         )}

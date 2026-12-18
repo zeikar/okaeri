@@ -9,8 +9,14 @@ const speaking = vi.hoisted(() => ({
   returned: vi.fn(async (): Promise<string | null> => "back"),
   silence: vi.fn((): string | null => null),
 }));
+const lease = vi.hoisted(() => ({
+  take: vi.fn((_tab: string, _takeOver?: boolean) => true),
+  keep: vi.fn((_tab: string) => true),
+  isLast: vi.fn((_tab: string) => true),
+  release: vi.fn(),
+}));
 vi.mock("../../../server/app", () => ({
-  getApp: () => ({ conversations, speaking }),
+  getApp: () => ({ conversations, speaking, lease }),
 }));
 
 import { POST } from "./route";
@@ -20,7 +26,11 @@ function post(body: unknown, headers: Record<string, string> = {}) {
     new NextRequest("http://127.0.0.1:3003/api/visit", {
       method: "POST",
       headers: { "content-type": "application/json", ...headers },
-      body: JSON.stringify(body),
+      body: JSON.stringify(
+        body !== null && typeof body === "object"
+          ? { tab: "tab-1", ...body }
+          : body,
+      ),
     }),
   );
 }
@@ -56,7 +66,48 @@ describe("POST /api/visit", () => {
     expect(speaking.silence).toHaveBeenCalledTimes(1);
   });
 
-  it.each([{}, { event: "close" }, null])(
+  it("takes the lease at an entry claim, and only keeps it on a renew", async () => {
+    expect(
+      await (await post({ event: "claim", takeOver: true })).json(),
+    ).toEqual({
+      success: true,
+      held: true,
+    });
+    expect(lease.take).toHaveBeenLastCalledWith("tab-1", true);
+    lease.keep.mockReturnValueOnce(false);
+    expect(
+      await (await post({ event: "renew", takeOver: true })).json(),
+    ).toEqual({
+      success: true,
+      held: false,
+    });
+    expect(lease.take).toHaveBeenCalledTimes(1);
+  });
+
+  it("serves only the lease holder", async () => {
+    lease.keep.mockReturnValue(false);
+    const entry = await post({ event: "enter" });
+    expect(entry.status).toBe(409);
+    expect(await entry.json()).toMatchObject({ elsewhere: true });
+    expect((await post({ event: "silence" })).status).toBe(409);
+    expect(speaking.enter).not.toHaveBeenCalled();
+    expect(lease.take).not.toHaveBeenCalled();
+    lease.keep.mockReturnValue(true);
+  });
+
+  it("closes the visit on its tab's leave, and never for another tab", async () => {
+    lease.isLast.mockReturnValueOnce(false);
+    expect((await post({ event: "leave" })).status).toBe(200);
+    expect(conversations.left).not.toHaveBeenCalled();
+    expect(lease.release).not.toHaveBeenCalled();
+    expect(lease.keep).not.toHaveBeenCalled(); // a leave never takes it
+
+    await post({ event: "leave" });
+    expect(conversations.left).toHaveBeenCalledTimes(1);
+    expect(lease.release).toHaveBeenCalledWith("tab-1");
+  });
+
+  it.each([{}, { event: "close" }, { event: "enter", tab: "bad id!" }, null])(
     "refuses %j with 400",
     async (body) => {
       expect((await post(body)).status).toBe(400);

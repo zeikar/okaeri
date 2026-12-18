@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getApp } from "../../../../server/app";
 import { errorKind } from "../../../../server/error-kind";
+import { tabIdOf } from "../../../../server/lease";
 import { refuseCaller } from "../../caller-check";
 
 const MAX_INPUT_ID_CHARS = 128;
@@ -21,21 +22,32 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
-  const { inputId, heard } = (body ?? {}) as Record<string, unknown>;
+  const fields = (body ?? {}) as Record<string, unknown>;
+  const { inputId, heard } = fields;
+  const tab = tabIdOf(fields.tab);
   if (
     typeof inputId !== "string" ||
     inputId.length === 0 ||
     inputId.length > MAX_INPUT_ID_CHARS ||
-    typeof heard !== "boolean"
+    typeof heard !== "boolean" ||
+    tab === null
   ) {
     return NextResponse.json(
-      { error: "Expected { inputId: string, heard: boolean }" },
+      { error: "Expected { inputId: string, heard: boolean, tab: string }" },
       { status: 400 },
     );
   }
 
   try {
-    const { conversations, speaking } = getApp();
+    const { conversations, speaking, lease } = getApp();
+    // A tab that lost the lease writes nothing into the session of the one
+    // that took over.
+    if (!lease.keep(tab)) {
+      return NextResponse.json(
+        { error: "Open in another tab", elsewhere: true },
+        { status: 409 },
+      );
+    }
     speaking.settled(inputId, conversations.settled(inputId, heard));
   } catch (error) {
     console.error(`Failed to write her line: ${errorKind(error)}`);

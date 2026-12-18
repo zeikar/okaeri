@@ -22,6 +22,7 @@ import { openDatabase } from "../db/sqlite";
 import { createLLMExtractor } from "../memory/llm-extractor";
 import { SqliteMemory } from "../memory/sqlite-memory";
 import type { Memory, MemoryScope } from "../memory/types";
+import { Lease } from "./lease";
 import { closingLLM } from "./llm";
 
 /** The database file, in the gitignored `.data/` folder. */
@@ -44,6 +45,7 @@ export type App = {
   conversations: Conversations;
   closer: SessionCloser;
   speaking: SpeakingFirst;
+  lease: Lease;
 };
 
 const realTimers: Timers = {
@@ -120,6 +122,7 @@ function createApp(): App {
     conversations,
     closer,
     speaking,
+    lease: new Lease(Date.now),
   };
 }
 

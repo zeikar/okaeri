@@ -6,6 +6,7 @@ import { readLLMConfig } from "../llm-config";
 import { boundReply } from "../reply-budget";
 import { getApp } from "../../../server/app";
 import { errorKind } from "../../../server/error-kind";
+import { tabIdOf } from "../../../server/lease";
 import { createProvider } from "../../../server/llm";
 import {
   buildContext,
@@ -41,6 +42,11 @@ export async function POST(request: NextRequest) {
   if (!input) {
     return NextResponse.json({ error: "input is required" }, { status: 400 });
   }
+  // In the address, since Charivo's remote client sends no headers of ours.
+  const tab = tabIdOf(request.nextUrl.searchParams.get("tab"));
+  if (tab === null) {
+    return NextResponse.json({ error: "tab is required" }, { status: 400 });
+  }
   // A user line is the last message: okaeri registers no tools, so no
   // tool-call or tool turn follows it.
   const userLine = input.type === "user" ? messages.at(-1) : undefined;
@@ -65,6 +71,13 @@ export async function POST(request: NextRequest) {
   let conversations;
   try {
     app = getApp();
+    // Only the tab holding the lease talks to her (docs/plan.md 3).
+    if (!app.lease.keep(tab)) {
+      return NextResponse.json(
+        { error: "Open in another tab", elsewhere: true },
+        { status: 409 },
+      );
+    }
     conversations = app.conversations;
     // Written before the model is asked, so a line is kept even when her
     // reply fails or is cut (4.1).
@@ -137,6 +150,13 @@ export async function POST(request: NextRequest) {
     });
 
     const message = boundReply(result.content);
+    // Taken over while the model worked: the reply belongs to no visit now.
+    if (!app.lease.keep(tab)) {
+      return NextResponse.json(
+        { error: "Open in another tab", elsewhere: true },
+        { status: 409 },
+      );
+    }
     try {
       conversations.replyProduced(input, message);
     } catch (error) {

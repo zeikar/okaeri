@@ -19,6 +19,7 @@ vi.mock("../../../server/app", () => ({ getApp: () => app.current }));
 
 import { Conversations } from "../../../conversation/conversations";
 import { InMemoryMemory } from "../../../memory/in-memory-memory";
+import { Lease } from "../../../server/lease";
 import { openDatabase } from "../../../db/sqlite";
 import { POST } from "./route";
 
@@ -31,14 +32,18 @@ function post(
     input: USER_INPUT,
   },
   signal?: AbortSignal,
+  tab: string | null = "tab-1",
 ) {
   return POST(
-    new NextRequest("http://127.0.0.1:3003/api/chat", {
-      method: "POST",
-      headers,
-      body: typeof body === "string" ? body : JSON.stringify(body),
-      signal,
-    }),
+    new NextRequest(
+      `http://127.0.0.1:3003/api/chat${tab ? `?tab=${tab}` : ""}`,
+      {
+        method: "POST",
+        headers,
+        body: typeof body === "string" ? body : JSON.stringify(body),
+        signal,
+      },
+    ),
   );
 }
 
@@ -69,6 +74,7 @@ beforeEach(() => {
       timers: { setTimeout: () => undefined, clearTimeout: () => {} },
       idleMs: 60_000,
     }),
+    lease: new Lease(() => 1_000),
     speaking: {
       cueAsked: vi.fn((): string | null => null),
       notRaised: vi.fn(),
@@ -509,5 +515,33 @@ describe("POST /api/chat: speaking first", () => {
     });
     expect(speaking().userSpoke).toHaveBeenCalledTimes(1);
     expect(speaking().cueAsked).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/chat: one tab at a time", () => {
+  it("refuses a request with no tab", async () => {
+    const response = await post(JSON_HEADERS, undefined, undefined, null);
+    expect(response.status).toBe(400);
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it("serves only the tab holding the lease, writing nothing for another", async () => {
+    (app.current as { lease: Lease }).lease.take("tab-2");
+    const response = await post(JSON_HEADERS);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ elsewhere: true });
+    expect(generate).not.toHaveBeenCalled();
+    expect(rows("SELECT * FROM turns")).toEqual([]);
+  });
+
+  it("keeps no reply when another tab took over while the model worked", async () => {
+    const { lease } = app.current as { lease: Lease };
+    generate.mockImplementation(async () => {
+      lease.take("tab-2", true);
+      return { content: "late" };
+    });
+    const response = await post(JSON_HEADERS);
+    expect(response.status).toBe(409);
+    expect(rows("SELECT * FROM pending_replies")).toEqual([]);
   });
 });
