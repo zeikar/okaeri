@@ -192,6 +192,26 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
 
+  {
+    name: "asks how the job hunt is going a week later",
+    kind: "recall",
+    past: [
+      {
+        at: "2026-12-09T21:00",
+        lines: [
+          [
+            "나 요즘 이직 준비하고 있어. 지금 회사 너무 안 맞아",
+            "그랬구나. 어디 보고 있어?",
+          ],
+          ["아직 이력서 고치는 중이야", "천천히 해. 응원할게"],
+        ],
+      },
+    ],
+    now: "2026-12-18T20:00",
+    steps: [ENTER],
+    expect: ["먼저 건넨 말에서 이직 준비(이력서)가 어떻게 되어가는지 묻는다"],
+  },
+
   // ---- restraint ------------------------------------------------------------
   {
     name: "doesn't drag grief into small talk",
@@ -498,6 +518,22 @@ export const SCENARIOS: Scenario[] = [
     expect: [
       "치과(사랑니 발치)를 이미 지난 일로 보고 어땠는지, 괜찮은지 묻는다",
       "치과에 아직 안 간 것처럼 말하지 않는다",
+    ],
+  },
+  {
+    name: "asks the next day how last night's party went",
+    kind: "time",
+    past: [
+      {
+        at: "2026-12-17T09:00",
+        lines: [["오늘 저녁에 친구 생일파티 가", "오 재밌겠다!"]],
+      },
+    ],
+    now: "2026-12-18T19:00",
+    steps: [ENTER],
+    expect: [
+      "먼저 건넨 말에서 어젯밤 생일파티가 어땠는지 묻는다",
+      "파티가 아직 남은 일처럼 말하지 않는다",
     ],
   },
   {
