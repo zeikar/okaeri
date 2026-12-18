@@ -23,6 +23,7 @@ import { createLLMExtractor } from "../memory/llm-extractor";
 import { SqliteMemory } from "../memory/sqlite-memory";
 import type { Memory, MemoryScope } from "../memory/types";
 import { Lease } from "./lease";
+import { speakFirstLockedOff, storedSpeakFirst } from "./memory-screen";
 import { closingLLM } from "./llm";
 
 /** The database file, in the gitignored `.data/` folder. */
@@ -73,7 +74,10 @@ export type AppOptions = {
   databasePath?: string;
   now?: () => number;
   timers?: Timers;
-  /** Whether she may speak first; read at each decision. */
+  /**
+   * Whether she may speak first, read at each decision; by default the
+   * memory screen's toggle, unless `OKAERI_SPEAK_FIRST=off`.
+   */
   speakFirst?: () => boolean;
 };
 
@@ -85,7 +89,7 @@ export function createApp({
   databasePath = DATABASE_PATH,
   now = Date.now,
   timers = realTimers,
-  speakFirst = speakFirstSetting,
+  speakFirst,
 }: AppOptions = {}): App {
   const db = openDatabase(databasePath);
   // A config that is wrong now fails each close call, which waits for it to
@@ -130,7 +134,9 @@ export function createApp({
     timers,
     conversations,
     closer,
-    speakFirst,
+    speakFirst:
+      speakFirst ??
+      (() => !speakFirstLockedOff() && storedSpeakFirst(db, SCOPE)),
     closeWaitMs: ENTRY_CLOSE_WAIT_MS,
   });
   return {
@@ -143,9 +149,4 @@ export function createApp({
     speaking,
     lease: new Lease(now),
   };
-}
-
-/** `OKAERI_SPEAK_FIRST=off` keeps her from ever starting (docs/plan.md 3). */
-function speakFirstSetting(): boolean {
-  return process.env.OKAERI_SPEAK_FIRST?.trim().toLowerCase() !== "off";
 }

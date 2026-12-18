@@ -236,6 +236,34 @@ describe("SessionCloser", () => {
     });
   });
 
+  it("forgets one session's close, running or queued, and leaves the rest", async () => {
+    addSession("a", true, 120_000);
+    addSession("b");
+    addSession("c");
+    let started!: () => void;
+    const startedCall = new Promise<void>((resolve) => (started = resolve));
+    llm.generateResponse.mockImplementationOnce(
+      (_messages: unknown, options: { signal: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          started();
+          options.signal.addEventListener("abort", () =>
+            reject(options.signal.reason),
+          );
+        }),
+    );
+    replies.push('{"summary": "C"}');
+    const closer = make();
+    const runs = [closer.close("a"), closer.close("b"), closer.close("c")];
+    await startedCall;
+    await closer.forget("b"); // queued
+    await closer.forget("a"); // running
+    await Promise.all(runs);
+    expect(session("a")).toMatchObject({ summary: null, memory_failures: 0 });
+    expect(session("b")).toMatchObject({ summary: null });
+    expect(session("c")).toMatchObject({ summary: "C" });
+    expect(llm.generateResponse).toHaveBeenCalledTimes(2);
+  });
+
   it("retries every pending session, oldest first, skipping stuck ones", async () => {
     addSession("a");
     addSession("b");

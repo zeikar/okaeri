@@ -6,7 +6,7 @@
  * up from the chunks not yet in the ledger. The summary, the threads and the
  * step's completion are written together, after every chunk is ingested.
  * After `MAX_FAILURES` failures, counted in SQLite, the session is stuck: it
- * is retried only by hand (the memory screen, later). A model that can't be
+ * is retried only by hand, from the memory screen. A model that can't be
  * reached (no server, a wrong config) is not the session's failure and is
  * not counted.
  *
@@ -147,6 +147,25 @@ export class SessionCloser {
     if (!current) return;
     current.abort.abort();
     await this.waiting.get(current.sessionId);
+  }
+
+  /**
+   * Drops one session's close, queued or running (its conversation was
+   * deleted); a run in progress is stopped and its unfinished results
+   * discarded. Resolves when it has stopped.
+   */
+  async forget(sessionId: string): Promise<void> {
+    const resolve = this.queued.get(sessionId);
+    if (resolve) {
+      this.queued.delete(sessionId);
+      this.waiting.delete(sessionId);
+      resolve();
+      return;
+    }
+    const current = this.current;
+    if (current?.sessionId !== sessionId) return;
+    current.abort.abort();
+    await this.waiting.get(sessionId);
   }
 
   private async work(): Promise<void> {

@@ -207,8 +207,9 @@ Once a session's step 2 completes, the chat route stops sending its lines
 from the history the browser keeps; the prompt has its summary instead.
 Until then they are sent, so she doesn't forget the conversation while it is
 being summarized. The route counts the lines this visit still needs (every
-line from its earliest session not yet summarized on, her held lines, her
-replies not yet reported; a cue is never in it, only her reply) and sends
+line from its earliest session not yet summarized on, but none from before a
+conversation deleted this visit; her held lines; her replies not yet
+reported; a cue is never in it, only her reply) and sends
 only that many of the latest,
 since the browser's history holds them in that order; then it drops the oldest to fit
 the context size, after her context and a reply's room. Her context is capped
@@ -335,8 +336,9 @@ now", or just to welcome the user back when her context has none (it was
 deleted or closed meanwhile). The time of day and the time passed reach
 her through her context (3), not the policy. The wait for a running close is ten seconds,
 and only when she is going to speak; the visit route answers the entry with
-the cue, and the browser drops it if the user typed meanwhile. Until the
-memory screen has a toggle, the setting is `OKAERI_SPEAK_FIRST=off`.
+the cue, and the browser drops it if the user typed meanwhile. The memory
+screen has the toggle, kept in SQLite; `OKAERI_SPEAK_FIRST=off` keeps it off
+whatever the toggle says.
 
 G is 30 minutes, M 10 and K 2. A tab come back to is decided like an entry,
 with the visit's last line counting as contact; the visit goes on, so its
@@ -358,11 +360,21 @@ memory beyond the rule in 4.1.
 ### 4.5 The memory screen
 
 It lists, adds and deletes memory items; lists session summaries, open
-threads and standing requests, each deletable; shows stuck sessions with a retry button; and can
-delete the kept conversations. Deleting removes that record from every later
-prompt. It doesn't chase the same information into other records: a summary
-that mentions a deleted item stays until it is deleted too, and a kept
+threads and standing requests, each deletable; shows stuck sessions with a
+retry button; can delete the kept conversations; and has the speaking-first
+toggle (4.3). Deleting removes that record from every later prompt. It
+doesn't chase the same information into other records: a summary that
+mentions a deleted item stays until it is deleted too, and a kept
 conversation can bring it back if it is ingested into a new backend.
+
+It is a sheet over the stage, not a page of its own, so opening it doesn't
+end the visit, and it isn't tied to the lease (3): nothing on it is the
+visit's. A conversation is deleted as its kept lines, which ends its step 2
+(4.1); its summary, threads and requests stay until each is deleted, and the
+session going on can't be deleted. The session stays listed, by its date,
+once both its lines and its summary are gone: the chat route still needs
+it, while the visit lasts, to know which lines in the browser's history
+were deleted.
 
 ### 4.6 Charivo gaps, fixed first
 

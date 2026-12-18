@@ -61,6 +61,8 @@ describe("migrations", () => {
     old.exec(`
       CREATE TABLE sessions (id TEXT PRIMARY KEY);
       INSERT INTO sessions VALUES ('s1');
+      CREATE TABLE relationship (user_id TEXT, character_id TEXT);
+      INSERT INTO relationship VALUES ('local', 'okaeri');
       PRAGMA user_version = 1;
     `);
     old.close();
@@ -73,6 +75,10 @@ describe("migrations", () => {
     expect(
       db.prepare("SELECT COUNT(*) AS n FROM standing_requests").get(),
     ).toEqual({ n: 0 });
+    // She was speaking first before the toggle existed.
+    expect(db.prepare("SELECT speak_first FROM relationship").all()).toEqual([
+      { speak_first: 1 },
+    ]);
     db.close();
   });
 });

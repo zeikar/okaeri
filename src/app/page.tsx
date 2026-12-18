@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 
+import { MemorySheet } from "./components/MemorySheet";
 import { MessageInput } from "./components/MessageInput";
 import { useCompanion } from "./hooks/useCompanion";
 
@@ -9,6 +10,8 @@ export default function Home() {
   const canvasContainerRef = useRef<HTMLDivElement>(null);
   const companion = useCompanion({ canvasContainerRef });
   const loading = companion.status === "loading";
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  const closeMemory = useCallback(() => setMemoryOpen(false), []);
 
   return (
     <main className="mx-auto flex h-[100dvh] max-w-2xl flex-col gap-3 px-4 py-4">
@@ -47,10 +50,20 @@ export default function Home() {
           </div>
         )}
 
+        {/* Above the entry screen too: what she remembers can be looked at
+            without coming in. */}
+        <button
+          type="button"
+          onClick={() => setMemoryOpen(true)}
+          className="absolute top-3 right-3 z-30 rounded-full border border-stone-200 bg-white/90 px-3.5 py-1.5 text-[13px] text-stone-600 hover:border-stone-300 hover:text-stone-800 focus-visible:outline-2 focus-visible:outline-stone-800"
+        >
+          Memory
+        </button>
+
         {companion.error && (
           <p
             role="alert"
-            className="absolute inset-x-3 top-3 z-20 rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-red-700"
+            className="absolute inset-x-3 top-14 z-20 rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-red-700"
           >
             {companion.error}
           </p>
@@ -70,6 +83,8 @@ export default function Home() {
         disabled={!companion.entered || loading}
         onSend={companion.send}
       />
+
+      <MemorySheet open={memoryOpen} onClose={closeMemory} />
     </main>
   );
 }

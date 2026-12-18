@@ -222,6 +222,10 @@ export class Conversations {
     // The route keeps the latest lines, so from the earliest session not
     // yet summarized on, every line counts: a summarized session after it
     // (an earlier one failed its step) is in the browser's history between.
+    // A conversation deleted this visit (closed, no lines left; every session
+    // starts with a user line) is in that history too, so the count starts
+    // after it: its lines must not be sent, and the ones before it wait for
+    // their summaries.
     return (
       count(
         `SELECT COUNT(*) AS n FROM turns t JOIN sessions s ON s.id = t.session_id
@@ -230,9 +234,18 @@ export class Conversations {
              SELECT MIN(started_at) FROM sessions
              WHERE user_id = ? AND character_id = ? AND started_at >= ?
                AND (ended_at IS NULL OR memory_done_at IS NULL)
+               AND started_at > coalesce((
+                 SELECT MAX(d.started_at) FROM sessions d
+                 WHERE d.user_id = ? AND d.character_id = ? AND d.started_at >= ?
+                   AND d.ended_at IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM turns WHERE session_id = d.id)
+               ), -1)
            )`,
         userId,
         characterId,
+        userId,
+        characterId,
+        this.visitStartedAt,
         userId,
         characterId,
         this.visitStartedAt,

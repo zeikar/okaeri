@@ -18,9 +18,10 @@ is turned into memory items, a summary, open threads and the requests you
 made of her (through the same LLM), which she is given on every line after.
 When you come back she greets you and asks about something you left open,
 and in a long silence she may say something; once two of her lines in a row
-go unanswered, greetings included, she waits for you
-(`OKAERI_SPEAK_FIRST=off` stops all of it). She talks in one tab at a time; a
-second tab offers to take her over. The plan is in [docs/plan.md](./docs/plan.md).
+go unanswered, greetings included, she waits for you. The Memory button
+opens what she remembers: each piece can be deleted, a memory added, a
+summary that got stuck retried, and her speaking first turned off. She talks
+in one tab at a time; a second tab offers to take her over. The plan is in [docs/plan.md](./docs/plan.md).
 
 ## Run
 

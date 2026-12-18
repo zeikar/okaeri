@@ -9,7 +9,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** Opens (creating if needed) the database at `path`, or in memory for ":memory:". */
 export function openDatabase(path: string): DatabaseSync {
@@ -141,8 +141,13 @@ const SCHEMA_V2 = `
     ON standing_requests (user_id, character_id, withdrawn_at);
 `;
 
+// Whether she may speak first, set on the memory screen (docs/plan.md 4.3).
+const SCHEMA_V3 = `
+  ALTER TABLE relationship ADD COLUMN speak_first INTEGER NOT NULL DEFAULT 1;
+`;
+
 /** Each step takes the schema from its index to the next version. */
-const MIGRATIONS = [SCHEMA_V1, SCHEMA_V2];
+const MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3];
 
 /** Runs `body` in one transaction, taking the write lock up front, since a body reads before it writes. */
 export function transaction<T>(db: DatabaseSync, body: () => T): T {
