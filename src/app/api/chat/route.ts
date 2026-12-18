@@ -77,6 +77,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (userLine) {
+    try {
+      app.speaking.userSpoke();
+    } catch (error) {
+      // Only a raised thread stays open; the line itself is kept.
+      console.error(`Failed to close a raised thread: ${errorKind(error)}`);
+    }
+  }
+
   // Her context goes in fresh on every line, so a deletion applies from the
   // next one. Without it she still answers, from the history that fits.
   const promptOptions = {
@@ -87,14 +96,32 @@ export async function POST(request: NextRequest) {
     inputIsUserLine: input.type === "user",
     budgetTokens: llm.config.contextTokens - CHAT_REPLY_TOKENS,
   };
+  let raiseThreadId: string | null = null;
   try {
     promptOptions.liveLines = conversations.liveLineCount();
-    promptOptions.context = await buildContext(
-      { db: app.db, scope: app.scope, memory: app.memory, now: app.now() },
+    const cue = messages.at(-1);
+    raiseThreadId =
+      input.type === "direction" && cue
+        ? app.speaking.cueAsked(input.id, cue.content)
+        : null;
+    const context = await buildContext(
+      {
+        db: app.db,
+        scope: app.scope,
+        memory: app.memory,
+        now: app.now(),
+        raiseThreadId,
+      },
       contextBudgets(llm.config.contextTokens),
     );
+    promptOptions.context = context.text;
+    // A thread she wasn't shown can't be raised, so it isn't closed.
+    if (raiseThreadId !== null && !context.raised) {
+      app.speaking.notRaised(input.id);
+    }
   } catch (error) {
     console.error(`Failed to add her context: ${errorKind(error)}`);
+    if (raiseThreadId !== null) app.speaking.notRaised(input.id);
   }
   const prompt = assemblePrompt(messages, promptOptions);
 

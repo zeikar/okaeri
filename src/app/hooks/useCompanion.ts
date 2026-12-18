@@ -20,8 +20,11 @@ import { createTTSManager } from "@charivo/tts";
 
 import { CHARACTER, MODEL_PATH } from "../../character";
 import { CLIENT_LLM_TIMEOUT_MS, MAX_HISTORY_TURNS } from "../api/chat-limits";
-import { ENTRY_CUE } from "../lib/cues";
-import { reportSettled, reportVisit } from "../lib/server-reports";
+import {
+  reportEntry,
+  reportLeaving,
+  reportSettled,
+} from "../lib/server-reports";
 import { loadTTSPlayer } from "../lib/tts-player";
 
 export type CompanionStatus = "loading" | "idle" | "thinking" | "speaking";
@@ -34,11 +37,11 @@ interface Stage {
 
 export interface Companion {
   status: CompanionStatus;
-  /** True once the entry click has unlocked audio and she has been cued. */
+  /** True once the entry click has unlocked audio; her greeting may follow. */
   entered: boolean;
   caption: string;
   error: string | null;
-  /** The entry click: unlocks audio, then she greets. */
+  /** The entry click: unlocks audio, then she greets if the server says so. */
   enter(): Promise<void>;
   /** A typed line. It cuts her line in progress, since the latest input wins. */
   send(text: string): void;
@@ -237,19 +240,26 @@ export function useCompanion({
       enteringRef.current = false;
       return;
     }
-    // A session an earlier tab left open is closed before this visit's
-    // first line. Without it she still talks; that session closes later.
+    setEntered(true);
+    // The server closes what an earlier tab left open and decides whether
+    // she speaks first, which can wait on a close still running; she shows
+    // as idle meanwhile. Without an answer she stays quiet and still talks.
+    const turnBefore = latestTurnRef.current;
+    let cue: string | null = null;
     try {
-      await reportVisit("enter");
+      cue = await reportEntry();
     } catch (reportError) {
       console.error("Failed to report the entry:", reportError);
     }
-    if (stageRef.current !== stage) {
-      enteringRef.current = false;
+    // The user spoke first: her greeting would talk over their line.
+    if (
+      cue === null ||
+      stageRef.current !== stage ||
+      latestTurnRef.current !== turnBefore
+    ) {
       return;
     }
-    setEntered(true);
-    submit({ kind: "direction", text: ENTRY_CUE });
+    submit({ kind: "direction", text: cue });
   }, [submit]);
 
   // Leaving the page (closing the tab, reloading) ends the session now
@@ -260,7 +270,7 @@ export function useCompanion({
       // A page kept for back/forward comes back mid-visit with its stage
       // as it was, so its session stays open.
       if (event.persisted) return;
-      reportVisit("leave").catch((reportError: unknown) => {
+      reportLeaving().catch((reportError: unknown) => {
         console.error("Failed to report leaving:", reportError);
       });
     };

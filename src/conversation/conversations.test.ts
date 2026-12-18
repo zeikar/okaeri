@@ -345,3 +345,20 @@ describe("Conversations: the lines the browser still needs to send", () => {
     expect(talk.liveLineCount()).toBe(4);
   });
 });
+
+describe("Conversations.settled: where her line went", () => {
+  it("says session, held or nowhere", () => {
+    const talk = make();
+    talk.entered();
+    talk.replyProduced({ id: "d1", type: "direction" }, "hi there");
+    expect(talk.settled("d1", true)).toBe("held");
+    talk.userLine("u1", "hi");
+    talk.replyProduced({ id: "u1", type: "user" }, "hey");
+    expect(talk.settled("u1", true)).toBe("session");
+    talk.replyProduced({ id: "d2", type: "direction" }, "and");
+    expect(talk.settled("d2", true)).toBe("session");
+    talk.replyProduced({ id: "d3", type: "direction" }, "unheard");
+    expect(talk.settled("d3", false)).toBeNull();
+    expect(talk.settled("never", true)).toBeNull();
+  });
+});

@@ -5,9 +5,10 @@ import { errorKind } from "../../../server/error-kind";
 import { refuseCaller } from "../caller-check";
 
 /**
- * The browser's visit events (docs/plan.md 4.1): `enter` at the entry click
- * closes a session an earlier tab left open and retries the memory step of
- * earlier closes, and `leave`, sent on `pagehide`, closes this one.
+ * The browser's visit events (docs/plan.md 4.1, 4.3): `enter` at the entry
+ * click closes a session an earlier tab left open, retries the memory step
+ * of earlier closes and answers with the cue for her greeting, or null when
+ * she stays quiet; `leave`, sent on `pagehide`, closes this one.
  */
 export async function POST(request: NextRequest) {
   const refusal = refuseCaller(request);
@@ -28,14 +29,12 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { conversations, closer } = getApp();
+    const { conversations, speaking } = getApp();
     if (event === "enter") {
-      conversations.entered();
-      // Closes that failed before, or never ran because the server stopped.
-      void closer.retryPending();
-    } else {
-      conversations.left();
+      const cue = await speaking.enter();
+      return NextResponse.json({ success: true, cue });
     }
+    conversations.left();
   } catch (error) {
     console.error(`Failed to handle ${event}: ${errorKind(error)}`);
     return NextResponse.json({ error: "Failed to handle" }, { status: 500 });

@@ -1,0 +1,195 @@
+/**
+ * Speaking first at entry (docs/plan.md 4.3). Server-only.
+ *
+ * The entry asks the policy; when it says speak, a close still running is
+ * given a bounded wait (its summary and threads may change what she says),
+ * then aborted, so a local server that takes one request at a time is free
+ * for her greeting and the user's first lines; it is retried at the next
+ * entry or silence tick. The cue goes back to the browser,
+ * which hands it to the brain. When the chat request for that cue comes, the
+ * entry is noted and the thread it was for is put in her context; once her
+ * line is in a session (at once, or when the user's next line opens one for
+ * her held line), the thread is closed: she has raised it.
+ */
+import type { DatabaseSync } from "node:sqlite";
+
+import { formatLocalTime } from "../llm/reply-json";
+import type { MemoryScope } from "../memory/types";
+import type { Conversations, Timers } from "./conversations";
+import type { SessionCloser } from "./session-closer";
+import {
+  decideEntry,
+  type EntryDecision,
+  type PolicyThread,
+} from "./speak-policy";
+
+export type SpeakingFirstOptions = {
+  db: DatabaseSync;
+  scope: MemoryScope;
+  now: () => number;
+  timers: Timers;
+  conversations: Conversations;
+  closer: SessionCloser;
+  /** Read on every entry, so turning it off applies at once. */
+  speakFirst: () => boolean;
+  /** How long a running close may hold her greeting. */
+  closeWaitMs: number;
+};
+
+type Cue = { text: string; threadId: string | null };
+
+export class SpeakingFirst {
+  private readonly options: SpeakingFirstOptions;
+  /** The cue last given and not yet asked for: only one is out at a time. */
+  private given: Cue | undefined;
+  /** Chat inputs that answered a cue about a thread, until they settle. */
+  private readonly raising = new Map<string, string>();
+  /** Threads raised in her held lines: closed once a session takes them in. */
+  private heldThreads: string[] = [];
+
+  constructor(options: SpeakingFirstOptions) {
+    this.options = options;
+  }
+
+  /**
+   * The entry click: closes what the last visit left, then decides. Returns
+   * the cue for her greeting, or null for none.
+   */
+  async enter(): Promise<string | null> {
+    const { conversations, closer } = this.options;
+    conversations.entered();
+    this.given = undefined;
+    this.raising.clear();
+    this.heldThreads = [];
+    // Closes that failed before, or never ran because the server stopped.
+    void closer.retryPending();
+
+    if (this.decide().kind === "quiet") return null;
+    if (closer.busy) await this.waitForCloses();
+    // Decided again: a close that finished may have opened or resolved threads.
+    const decision = this.decide();
+    if (decision.kind === "quiet") return null;
+    this.given = { text: decision.cue, threadId: decision.threadId };
+    return decision.cue;
+  }
+
+  /**
+   * Called by the chat route for a direction input. If it carries the cue
+   * given at entry, notes the entry (a live page asked for her greeting) and
+   * returns the thread to bring up, if any, remembering it for when the
+   * line settles.
+   */
+  cueAsked(inputId: string, content: string): string | null {
+    // A tool round asks again with the same input.
+    const raising = this.raising.get(inputId);
+    if (raising !== undefined) return raising;
+    const given = this.given;
+    if (!given || !content.endsWith(given.text)) return null;
+    this.given = undefined;
+    this.markEntry();
+    if (given.threadId === null) return null;
+    this.raising.set(inputId, given.threadId);
+    return given.threadId;
+  }
+
+  /** Her context didn't carry the thread after all: nothing to close. */
+  notRaised(inputId: string): void {
+    this.raising.delete(inputId);
+  }
+
+  /**
+   * A turn settled, its line kept in a session, held, or not at all. A
+   * thread raised in a line kept in a session closes now; in a held line,
+   * once a user line opens a session for it; otherwise it stays open.
+   */
+  settled(inputId: string, kept: "session" | "held" | null): void {
+    const threadId = this.raising.get(inputId);
+    if (threadId === undefined) return;
+    this.raising.delete(inputId);
+    if (kept === "session") this.closeThreads([threadId]);
+    else if (kept === "held") this.heldThreads.push(threadId);
+  }
+
+  /** A user line was written: held lines it took into a session count now. */
+  userSpoke(): void {
+    if (this.heldThreads.length === 0) return;
+    const threads = this.heldThreads;
+    this.heldThreads = [];
+    this.closeThreads(threads);
+  }
+
+  private closeThreads(ids: string[]): void {
+    const { db, scope, now } = this.options;
+    const close = db.prepare(
+      `UPDATE threads SET closed_at = ?
+       WHERE id = ? AND user_id = ? AND character_id = ? AND closed_at IS NULL`,
+    );
+    for (const id of ids) {
+      close.run(now(), id, scope.userId, scope.characterId);
+    }
+  }
+
+  private decide(): EntryDecision {
+    const { db, scope, now, speakFirst } = this.options;
+    const at = now();
+    const relationship = db
+      .prepare(
+        `SELECT last_seen_at, last_entry_at FROM relationship
+         WHERE user_id = ? AND character_id = ?`,
+      )
+      .get(scope.userId, scope.characterId) as
+      | { last_seen_at: number | null; last_entry_at: number | null }
+      | undefined;
+    // A thread counts from when it was said: its session's end, not when a
+    // late close wrote it.
+    const rows = db
+      .prepare(
+        `SELECT t.id, t.event_date AS eventDate,
+                COALESCE(s.ended_at, t.created_at) AS openedAt
+         FROM threads t LEFT JOIN sessions s ON s.id = t.source_session_id
+         WHERE t.user_id = ? AND t.character_id = ? AND t.closed_at IS NULL
+           AND t.expires_at > ?`,
+      )
+      .all(scope.userId, scope.characterId, at) as {
+      id: string;
+      eventDate: string | null;
+      openedAt: number;
+    }[];
+    const threads: PolicyThread[] = rows;
+    return decideEntry({
+      now: at,
+      today: localDay(at),
+      speakFirst: speakFirst(),
+      lastSeenAt: relationship?.last_seen_at ?? null,
+      lastEntryAt: relationship?.last_entry_at ?? null,
+      threads,
+    });
+  }
+
+  /** Waits for running closes up to the bound, then stops them for later. */
+  private async waitForCloses(): Promise<void> {
+    const { closer, timers, closeWaitMs } = this.options;
+    let handle: unknown;
+    const timeUp = new Promise<void>((resolve) => {
+      handle = timers.setTimeout(resolve, closeWaitMs);
+    });
+    await Promise.race([closer.idle(), timeUp]);
+    timers.clearTimeout(handle);
+    if (closer.busy) await closer.abortAll();
+  }
+
+  /** So a greeting nobody answers isn't repeated with the same elapsed time. */
+  private markEntry(): void {
+    const { db, scope, now } = this.options;
+    db.prepare(
+      `INSERT INTO relationship (user_id, character_id, last_entry_at, session_count)
+       VALUES (?, ?, ?, 0)
+       ON CONFLICT (user_id, character_id) DO UPDATE SET
+         last_entry_at = excluded.last_entry_at`,
+    ).run(scope.userId, scope.characterId, now());
+  }
+}
+
+function localDay(at: number): string {
+  return formatLocalTime(at).slice(0, 10);
+}

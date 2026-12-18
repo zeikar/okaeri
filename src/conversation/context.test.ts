@@ -14,8 +14,8 @@ const BUDGETS = contextBudgets(8_192);
 let db: DatabaseSync;
 let memory: InMemoryMemory;
 
-function context(now = NOW) {
-  return buildContext({ db, scope: SCOPE, memory, now }, BUDGETS);
+async function context(now = NOW) {
+  return (await buildContext({ db, scope: SCOPE, memory, now }, BUDGETS)).text;
 }
 
 beforeEach(() => {
@@ -171,7 +171,7 @@ describe("buildContext: an item too big for its part", () => {
     request.run("d", SCOPE.userId, SCOPE.characterId, "영어로 말하지 마", 0);
 
     const small = contextBudgets(4_096);
-    const text = await buildContext(
+    const { text } = await buildContext(
       { db, scope: SCOPE, memory, now: NOW },
       small,
     );
@@ -185,6 +185,34 @@ describe("buildContext: an item too big for its part", () => {
     expect(text).not.toContain("다다");
     expect(text).toContain("반말로 해");
     expect(text).toContain('"영어로 말하지 마"');
+  });
+});
+
+describe("buildContext: speaking first", () => {
+  it("puts the thread to raise under its own heading, not in the open list", async () => {
+    const thread = db.prepare(
+      `INSERT INTO threads (id, user_id, character_id, text, event_date, expires_at, created_at)
+       VALUES (?, ?, ?, ?, NULL, ?, ?)`,
+    );
+    thread.run("t1", SCOPE.userId, SCOPE.characterId, "면접", NOW + DAY, 1);
+    thread.run("t2", SCOPE.userId, SCOPE.characterId, "이사", NOW + DAY, 2);
+    const { text, raised } = await buildContext(
+      { db, scope: SCOPE, memory, now: NOW, raiseThreadId: "t1" },
+      BUDGETS,
+    );
+    expect(raised).toBe(true);
+    expect(text).toContain("Bring up now:\n- 면접");
+    expect(text.match(/면접/g)).toHaveLength(1);
+    expect(text).toContain("- 이사");
+  });
+
+  it("warns against a night passing when the gap is short", async () => {
+    db.prepare(
+      "INSERT INTO relationship (user_id, character_id, last_seen_at, session_count) VALUES (?, ?, ?, 1)",
+    ).run(SCOPE.userId, SCOPE.characterId, NOW - 5 * 60_000);
+    expect(await context()).toContain("don't talk as if a night");
+    db.prepare("UPDATE relationship SET last_seen_at = ?").run(NOW - DAY);
+    expect(await context()).not.toContain("don't talk as if a night");
   });
 });
 

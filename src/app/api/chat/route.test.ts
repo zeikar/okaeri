@@ -69,8 +69,25 @@ beforeEach(() => {
       timers: { setTimeout: () => undefined, clearTimeout: () => {} },
       idleMs: 60_000,
     }),
+    speaking: {
+      cueAsked: vi.fn((): string | null => null),
+      notRaised: vi.fn(),
+      userSpoke: vi.fn(),
+    },
   };
 });
+
+function speaking() {
+  return (
+    app.current as {
+      speaking: {
+        cueAsked: ReturnType<typeof vi.fn>;
+        notRaised: ReturnType<typeof vi.fn>;
+        userSpoke: ReturnType<typeof vi.fn>;
+      };
+    }
+  ).speaking;
+}
 
 function rows(sql: string) {
   return (app.current as { db: ReturnType<typeof openDatabase> }).db
@@ -441,5 +458,48 @@ describe("POST /api/chat: the prompt it sends", () => {
     ).toBe(200);
     expect(sent()).toEqual(messages);
     expect(errorLog).toHaveBeenCalledWith("Failed to add her context: Error");
+  });
+});
+
+describe("POST /api/chat: speaking first", () => {
+  const cue = {
+    messages: [
+      { role: "system", content: "sys" },
+      { role: "system", content: "[Stage direction] ask" },
+    ],
+    input: { id: "direction-1-1", type: "direction" },
+  };
+  const sent = () =>
+    generate.mock.calls.at(-1)![0] as { role: string; content: string }[];
+
+  it("puts the thread her cue is for in her context", async () => {
+    const { db } = app.current as { db: ReturnType<typeof openDatabase> };
+    db.prepare(
+      `INSERT INTO threads (id, user_id, character_id, text, expires_at, created_at)
+       VALUES ('t1', 'local', 'okaeri', '면접', ?, 1)`,
+    ).run(Date.now() + 60_000);
+    speaking().cueAsked.mockReturnValueOnce("t1");
+    await post(JSON_HEADERS, cue);
+    expect(speaking().cueAsked).toHaveBeenCalledWith(
+      "direction-1-1",
+      "[Stage direction] ask",
+    );
+    expect(sent()[0]!.content).toContain("Bring up now:\n- 면접");
+    expect(speaking().notRaised).not.toHaveBeenCalled();
+  });
+
+  it("lets go of a thread her context couldn't carry", async () => {
+    speaking().cueAsked.mockReturnValueOnce("gone");
+    await post(JSON_HEADERS, cue);
+    expect(speaking().notRaised).toHaveBeenCalledWith("direction-1-1");
+  });
+
+  it("tells it a user line was written, and asks nothing about a user line", async () => {
+    await post(JSON_HEADERS, {
+      messages: [{ role: "user", content: "hi" }],
+      input: USER_INPUT,
+    });
+    expect(speaking().userSpoke).toHaveBeenCalledTimes(1);
+    expect(speaking().cueAsked).not.toHaveBeenCalled();
   });
 });

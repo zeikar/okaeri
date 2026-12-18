@@ -1,7 +1,12 @@
 import { CharivoProviderError, type BrainTurnResult } from "@charivo/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { heardLine, reportSettled, reportVisit } from "./server-reports";
+import {
+  heardLine,
+  reportEntry,
+  reportLeaving,
+  reportSettled,
+} from "./server-reports";
 
 const error = new CharivoProviderError("x");
 
@@ -60,7 +65,7 @@ describe("reports", () => {
 
     reportSettled("user-1-1", { status: "completed", text: "hi" });
     reportSettled("event-1-2", { status: "silent" });
-    await reportVisit("leave");
+    await reportLeaving();
 
     expect(fetchMock.mock.calls).toEqual([
       [
@@ -87,6 +92,18 @@ describe("reports", () => {
       "fetch",
       vi.fn(async () => new Response("{}", { status: 500 })),
     );
-    await expect(reportVisit("enter")).rejects.toThrow("answered 500");
+    await expect(reportEntry()).rejects.toThrow("answered 500");
+  });
+
+  it.each([
+    ['{"success": true, "cue": "greet"}', "greet"],
+    ['{"success": true, "cue": null}', null],
+    ['{"success": true}', null],
+  ])("reads the entry's cue from %s", async (body, cue) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(body, { status: 200 })),
+    );
+    expect(await reportEntry()).toBe(cue);
   });
 });

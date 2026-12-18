@@ -2,14 +2,13 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const conversations = vi.hoisted(() => ({
-  entered: vi.fn(),
   left: vi.fn(),
 }));
-const closer = vi.hoisted(() => ({
-  retryPending: vi.fn(async () => {}),
+const speaking = vi.hoisted(() => ({
+  enter: vi.fn(async (): Promise<string | null> => "greet"),
 }));
 vi.mock("../../../server/app", () => ({
-  getApp: () => ({ conversations, closer }),
+  getApp: () => ({ conversations, speaking }),
 }));
 
 import { POST } from "./route";
@@ -29,10 +28,15 @@ beforeEach(() => {
 });
 
 describe("POST /api/visit", () => {
-  it("handles entry and leaving", async () => {
-    expect((await post({ event: "enter" })).status).toBe(200);
-    expect(conversations.entered).toHaveBeenCalledTimes(1);
-    expect(closer.retryPending).toHaveBeenCalledTimes(1);
+  it("answers entry with her cue, and handles leaving", async () => {
+    const entry = await post({ event: "enter" });
+    expect(entry.status).toBe(200);
+    expect(await entry.json()).toEqual({ success: true, cue: "greet" });
+    speaking.enter.mockResolvedValueOnce(null);
+    expect(await (await post({ event: "enter" })).json()).toEqual({
+      success: true,
+      cue: null,
+    });
     expect((await post({ event: "leave" })).status).toBe(200);
     expect(conversations.left).toHaveBeenCalledTimes(1);
   });
@@ -41,7 +45,7 @@ describe("POST /api/visit", () => {
     "refuses %j with 400",
     async (body) => {
       expect((await post(body)).status).toBe(400);
-      expect(conversations.entered).not.toHaveBeenCalled();
+      expect(speaking.enter).not.toHaveBeenCalled();
       expect(conversations.left).not.toHaveBeenCalled();
     },
   );

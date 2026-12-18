@@ -123,6 +123,16 @@ export class SessionCloser {
     await Promise.all(pending.map(({ id }) => this.close(id)));
   }
 
+  /** Whether a close is queued or running. */
+  get busy(): boolean {
+    return this.worker !== undefined;
+  }
+
+  /** Resolves once no close is queued or running. Never rejects. */
+  async idle(): Promise<void> {
+    while (this.worker) await this.worker;
+  }
+
   /**
    * Stops the run in progress and drops the queue, leaving them for a retry;
    * an aborted run is not counted as a failure. Resolves when it has stopped.

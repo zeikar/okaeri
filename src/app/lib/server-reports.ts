@@ -34,14 +34,21 @@ export function reportSettled(inputId: string, result: BrainTurnResult): void {
 }
 
 /**
- * `enter` closes a session an earlier tab left open; `leave` closes this
- * one. `leave` is sent from `pagehide`, so it outlives the page.
+ * The entry: closes a session an earlier tab left open, and returns the cue
+ * for her greeting, or null when she stays quiet (docs/plan.md 4.3).
  */
-export function reportVisit(event: "enter" | "leave"): Promise<void> {
-  return post("/api/visit", { event });
+export async function reportEntry(): Promise<string | null> {
+  const response = await post("/api/visit", { event: "enter" });
+  const { cue } = (await response.json()) as { cue?: unknown };
+  return typeof cue === "string" && cue !== "" ? cue : null;
 }
 
-async function post(path: string, body: unknown): Promise<void> {
+/** Closes this visit's session. Sent from `pagehide`, so it outlives the page. */
+export async function reportLeaving(): Promise<void> {
+  await post("/api/visit", { event: "leave" });
+}
+
+async function post(path: string, body: unknown): Promise<Response> {
   const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -49,4 +56,5 @@ async function post(path: string, body: unknown): Promise<void> {
     keepalive: true,
   });
   if (!response.ok) throw new Error(`${path} answered ${response.status}`);
+  return response;
 }

@@ -120,10 +120,11 @@ export class Conversations {
    * its user line's session, or for a cue into the open session, or held
    * until a user line opens one. An unheard one is dropped. An input with no
    * kept reply (it failed, or was cut before its request) changes nothing.
+   * Returns where her line was kept: in a session, held, or nowhere.
    */
-  settled(inputId: string, heard: boolean): void {
+  settled(inputId: string, heard: boolean): "session" | "held" | null {
     this.closeIfIdle();
-    transaction(this.db, () => {
+    return transaction(this.db, () => {
       const pending = this.db
         .prepare(
           `SELECT input_type, session_id, text, at FROM pending_replies
@@ -137,22 +138,23 @@ export class Conversations {
             at: number;
           }
         | undefined;
-      if (!pending) return;
+      if (!pending) return null;
       this.db
         .prepare(
           `DELETE FROM pending_replies
            WHERE user_id = ? AND character_id = ? AND input_id = ?`,
         )
         .run(this.scope.userId, this.scope.characterId, inputId);
-      if (!heard || pending.text.trim() === "") return;
+      if (!heard || pending.text.trim() === "") return null;
 
       const open = this.openSession();
       if (pending.input_type === "user") {
         // Its session closed meanwhile (the tab was left): too late to add.
         if (pending.session_id !== null && open?.id === pending.session_id) {
           this.insertTurn(open.id, "assistant", pending.text, pending.at);
+          return "session";
         }
-        return;
+        return null;
       }
       if (open) {
         this.insertTurn(open.id, "assistant", pending.text, pending.at);
@@ -163,7 +165,7 @@ export class Conversations {
             "UPDATE sessions SET started_at = MIN(started_at, ?) WHERE id = ?",
           )
           .run(pending.at, open.id);
-        return;
+        return "session";
       }
       this.db
         .prepare(
@@ -177,6 +179,7 @@ export class Conversations {
           pending.text,
           pending.at,
         );
+      return "held";
     });
   }
 

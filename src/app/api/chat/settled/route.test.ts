@@ -2,10 +2,11 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const conversations = vi.hoisted(() => ({
-  settled: vi.fn(),
+  settled: vi.fn(() => true),
 }));
+const speaking = vi.hoisted(() => ({ settled: vi.fn() }));
 vi.mock("../../../../server/app", () => ({
-  getApp: () => ({ conversations }),
+  getApp: () => ({ conversations, speaking }),
 }));
 
 import { POST } from "./route";
@@ -28,6 +29,8 @@ describe("POST /api/chat/settled", () => {
   it("passes the report on", async () => {
     expect((await post({ inputId: "user-1-1", heard: true })).status).toBe(200);
     expect(conversations.settled).toHaveBeenCalledWith("user-1-1", true);
+    // Whether her line was kept decides whether the thread she raised closes.
+    expect(speaking.settled).toHaveBeenCalledWith("user-1-1", true);
   });
 
   it.each([

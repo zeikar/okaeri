@@ -350,6 +350,28 @@ describe("SessionCloser with SqliteMemory", () => {
   });
 });
 
+describe("SessionCloser: idle", () => {
+  it("is busy while a close is queued or running, and idle after", async () => {
+    addSession("s1");
+    addSession("s2");
+    replies.push('{"summary": "a"}', '{"summary": "b"}');
+    const closer = make();
+    expect(closer.busy).toBe(false);
+    void closer.close("s1");
+    void closer.close("s2");
+    expect(closer.busy).toBe(true);
+    await closer.idle();
+    expect(closer.busy).toBe(false);
+    expect(
+      db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM sessions WHERE memory_done_at IS NOT NULL",
+        )
+        .get(),
+    ).toEqual({ n: 2 });
+  });
+});
+
 describe("SessionCloser: standing requests", () => {
   function requests() {
     return db

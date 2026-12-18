@@ -35,7 +35,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    getApp().conversations.settled(inputId, heard);
+    const { conversations, speaking } = getApp();
+    speaking.settled(inputId, conversations.settled(inputId, heard));
   } catch (error) {
     console.error(`Failed to write her line: ${errorKind(error)}`);
     return NextResponse.json({ error: "Failed to write" }, { status: 500 });

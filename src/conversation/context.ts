@@ -35,6 +35,9 @@ export function contextBudgets(contextTokens: number): ContextBudgets {
   };
 }
 
+/** Less than this since the last conversation is "a short while". */
+const SHORT_GAP_MS = 3 * 60 * 60_000;
+
 /** Local hours when it is late for the user. */
 const LATE_FROM = 22;
 const LATE_UNTIL = 6;
@@ -42,10 +45,18 @@ const LATE_UNTIL = 6;
 const ITEM_OVERHEAD_TOKENS = 8;
 
 export async function buildContext(
-  deps: { db: DatabaseSync; scope: MemoryScope; memory: Memory; now: number },
+  deps: {
+    db: DatabaseSync;
+    scope: MemoryScope;
+    memory: Memory;
+    now: number;
+    /** The thread her cue asks her to bring up now (4.3). */
+    raiseThreadId?: string | null;
+  },
   budgets: ContextBudgets,
-): Promise<string> {
+): Promise<{ text: string; raised: boolean }> {
   const { db, scope, memory, now } = deps;
+  const raiseThreadId = deps.raiseThreadId ?? null;
   const sections = [situation(db, scope, now)];
 
   const notes = await memory.recall(scope, {
@@ -62,18 +73,22 @@ export async function buildContext(
       .all(scope.userId, scope.characterId) as { text: string; at: number }[],
     budgets.summaryTokens,
   ).reverse();
+  const openThreads = db
+    .prepare(
+      `SELECT id, text, event_date AS date FROM threads
+       WHERE user_id = ? AND character_id = ? AND closed_at IS NULL
+         AND expires_at > ?
+       ORDER BY created_at DESC`,
+    )
+    .all(scope.userId, scope.characterId, now) as {
+    id: string;
+    text: string;
+    date: string | null;
+  }[];
+  // The one to raise goes first, so the budget keeps it.
+  const raise = openThreads.find((t) => t.id === raiseThreadId);
   const threads = within(
-    db
-      .prepare(
-        `SELECT text, event_date AS date FROM threads
-         WHERE user_id = ? AND character_id = ? AND closed_at IS NULL
-           AND expires_at > ?
-         ORDER BY created_at DESC`,
-      )
-      .all(scope.userId, scope.characterId, now) as {
-      text: string;
-      date: string | null;
-    }[],
+    raise ? [raise, ...openThreads.filter((t) => t !== raise)] : openThreads,
     budgets.threadTokens,
   );
   const requests = within(
@@ -108,14 +123,17 @@ export async function buildContext(
         ...summaries.map((s) => `- ${day(s.at)}: ${oneLine(s.text)}`),
       );
     }
-    if (threads.length > 0) {
+    const threadLine = (t: { text: string; date: string | null }) =>
+      `- ${oneLine(t.text)}${t.date ? ` (on ${t.date})` : ""}`;
+    const kept = threads.filter((t) => t.id !== raiseThreadId);
+    if (kept.length > 0) {
       memoryLines.push(
         "Things they mentioned that are still open; ask about one when it fits:",
-        ...threads.map(
-          (t) => `- ${oneLine(t.text)}${t.date ? ` (on ${t.date})` : ""}`,
-        ),
+        ...kept.map(threadLine),
       );
     }
+    const raised = threads.find((t) => t.id === raiseThreadId);
+    if (raised) memoryLines.push("Bring up now:", threadLine(raised));
     sections.push(memoryLines.join("\n"));
   }
 
@@ -129,7 +147,10 @@ export async function buildContext(
     );
   }
 
-  return sections.join("\n\n");
+  return {
+    text: sections.join("\n\n"),
+    raised: threads.some((t) => t.id === raiseThreadId),
+  };
 }
 
 /** The time, and how long since the last conversation ended. */
@@ -157,6 +178,13 @@ function situation(db: DatabaseSync, scope: MemoryScope, now: number): string {
       ? "You have not talked with them before this conversation."
       : `Your previous conversation ended ${ago(now - lastSeen)} (${formatLocalTime(lastSeen)}).`,
   );
+  // Without it a model reads "I'm off to bed" in the last lines and asks
+  // how they slept, minutes later.
+  if (lastSeen !== null && now - lastSeen < SHORT_GAP_MS) {
+    lines.push(
+      "That was only a short while ago: don't talk as if a night or a day has passed.",
+    );
+  }
   return lines.join("\n");
 }
 

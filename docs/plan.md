@@ -201,12 +201,14 @@ hide the rest.
 A thread holds its text, its source session, an event date if it has one, an
 expiry, and when it was closed. It expires a while after its event date, or
 after a default lifetime without one. It closes when resolved, when she has
-raised it (4.3) in a line that was written, or when it expires.
+raised it (4.3) in a line kept in a session (a held line counts once the
+user's next line takes it in), or when it expires.
 
 The relationship is `lastSeenAt`, `lastEntryAt` and `sessionCount` only;
 `rapport`, `addressStyle` and `flags` are not used in the MVP. `lastEntryAt`
-is set when she greets at entry, so a greeting nobody answered is not repeated
-with the same elapsed time. Sessions, summaries,
+is set when a page asks for her entry greeting, so a greeting nobody answered
+is not repeated with the same elapsed time, and a page that went before
+asking (a reload) doesn't count. Sessions, summaries,
 threads and the relationship belong to the app, not to `Memory`: the policy
 reads them, and a swapped memory backend would not know about them.
 
@@ -278,7 +280,7 @@ Our implementation is section 2's code on the restored SQLite store:
 
 | Event                                                 | Policy input                                           | Outcome                                                           |
 | ----------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------- |
-| Entry: the click on the entry screen                  | time passed, last entry, open threads, time of day     | greets and raises a thread, or stays quiet if it just closed      |
+| Entry: the click on the entry screen                  | time passed, last entry, open threads                  | greets and raises a thread, or stays quiet if it just closed      |
 | The tab becomes visible after at least G minutes away | same as entry                                          | same as entry                                                     |
 | Open, visible and silent for M minutes                | time of the last line, her unanswered remarks in a row | one remark if the interval and the unanswered cap allow, or quiet |
 
@@ -302,6 +304,21 @@ that cue is written. Telling her to raise the thread first is part of the
 persona. A cue is dropped if the user has spoken since the policy decided, or
 while her reply to the user is in progress, so it never cuts that reply.
 Silence is a normal outcome. With the setting off, no event makes her speak.
+
+At entry the policy greets a first meeting, stays quiet when the last
+conversation or her last greeting was less than ten minutes ago (a reload),
+and otherwise welcomes the user back. The thread it picks is one whose day
+has passed (the latest), else the newest without a day. A thread dated today
+or later is not raised at entry, since raising it closes it and it may not
+have happened yet, nor is one just talked about: mentioned less than three
+hours ago, counted from its session's end, not from a late close. Those stay
+in her context as open threads, so she can still wish the user luck. The cue tells her to ask about the thread under "Bring up
+now", or just to welcome the user back when her context has none (it was
+deleted meanwhile, or didn't fit). The time of day and the time passed reach
+her through her context (3), not the policy. The wait for a running close is ten seconds,
+and only when she is going to speak; the visit route answers the entry with
+the cue, and the browser drops it if the user typed meanwhile. Until the
+memory screen has a toggle, the setting is `OKAERI_SPEAK_FIRST=off`.
 
 ### 4.4 Interruption
 
@@ -398,6 +415,11 @@ behavior, this document wins. Order:
 2. The restored SQLite store and `Memory` (4.2)
 3. Sessions and closing them (4.1), the prompt built in the chat route
 4. Speaking first (4.3)
-5. The memory screen (4.5)
+5. An evaluation set: a few dozen Korean scenarios run against a real model,
+   scoring whether she uses what she remembers when she should, doesn't when
+   she shouldn't, invents nothing, and keeps time straight (how long it has
+   been, what is past). It costs paid calls, so it runs only when asked, not
+   with `pnpm test`.
+6. The memory screen (4.5)
 
 Making the repo public and releasing a Charivo package need approval.

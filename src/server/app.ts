@@ -16,6 +16,7 @@ import {
 import { CHARACTER } from "../character";
 import { closeBudgets } from "../conversation/budgets";
 import { Conversations, type Timers } from "../conversation/conversations";
+import { SpeakingFirst } from "../conversation/speaking-first";
 import { SessionCloser } from "../conversation/session-closer";
 import { openDatabase } from "../db/sqlite";
 import { createLLMExtractor } from "../memory/llm-extractor";
@@ -28,6 +29,8 @@ const DATABASE_PATH = join(process.cwd(), ".data", "okaeri.db");
 
 /** N in docs/plan.md 4.1: a session ends this long after its last user line. */
 export const SESSION_IDLE_MS = 30 * 60_000;
+/** How long a close still running may hold her greeting at entry (4.3). */
+export const ENTRY_CLOSE_WAIT_MS = 10_000;
 
 /** One person uses an install; the id only keeps the tables multi-user shaped. */
 const SCOPE = { userId: "local", characterId: CHARACTER.id };
@@ -40,6 +43,7 @@ export type App = {
   memory: Memory;
   conversations: Conversations;
   closer: SessionCloser;
+  speaking: SpeakingFirst;
 };
 
 const realTimers: Timers = {
@@ -98,5 +102,28 @@ function createApp(): App {
     // Step 2 runs on after the request or timer that closed the session.
     onClosed: (sessionId) => void closer.close(sessionId),
   });
-  return { db, scope: SCOPE, now: Date.now, memory, conversations, closer };
+  const speaking = new SpeakingFirst({
+    db,
+    scope: SCOPE,
+    now: Date.now,
+    timers: realTimers,
+    conversations,
+    closer,
+    speakFirst: speakFirstSetting,
+    closeWaitMs: ENTRY_CLOSE_WAIT_MS,
+  });
+  return {
+    db,
+    scope: SCOPE,
+    now: Date.now,
+    memory,
+    conversations,
+    closer,
+    speaking,
+  };
+}
+
+/** `OKAERI_SPEAK_FIRST=off` keeps her from ever starting (docs/plan.md 3). */
+function speakFirstSetting(): boolean {
+  return process.env.OKAERI_SPEAK_FIRST?.trim().toLowerCase() !== "off";
 }
