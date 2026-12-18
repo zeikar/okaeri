@@ -21,6 +21,7 @@ import { createTTSManager } from "@charivo/tts";
 import { CHARACTER, MODEL_PATH } from "../../character";
 import { CLIENT_LLM_TIMEOUT_MS, MAX_HISTORY_TURNS } from "../api/chat-limits";
 import { ENTRY_CUE } from "../lib/cues";
+import { reportSettled, reportVisit } from "../lib/server-reports";
 import { loadTTSPlayer } from "../lib/tts-player";
 
 export type CompanionStatus = "loading" | "idle" | "thinking" | "speaking";
@@ -207,7 +208,10 @@ export function useCompanion({
     const turn = ++latestTurnRef.current;
     setWaiting(true);
     setError(null);
-    void stage.brain.submit(input).done.then((result) => {
+    const brainTurn = stage.brain.submit(input);
+    void brainTurn.done.then((result) => {
+      // The server writes her line only once it hears how the turn settled.
+      reportSettled(brainTurn.id, result);
       if (stageRef.current !== stage || latestTurnRef.current !== turn) return;
       setWaiting(false);
       if (result.status === "failed") {
@@ -233,9 +237,36 @@ export function useCompanion({
       enteringRef.current = false;
       return;
     }
+    // A session an earlier tab left open is closed before this visit's
+    // first line. Without it she still talks; that session closes later.
+    try {
+      await reportVisit("enter");
+    } catch (reportError) {
+      console.error("Failed to report the entry:", reportError);
+    }
+    if (stageRef.current !== stage) {
+      enteringRef.current = false;
+      return;
+    }
     setEntered(true);
     submit({ kind: "direction", text: ENTRY_CUE });
   }, [submit]);
+
+  // Leaving the page (closing the tab, reloading) ends the session now
+  // rather than N minutes later.
+  useEffect(() => {
+    if (!entered) return;
+    const onPageHide = (event: PageTransitionEvent) => {
+      // A page kept for back/forward comes back mid-visit with its stage
+      // as it was, so its session stays open.
+      if (event.persisted) return;
+      reportVisit("leave").catch((reportError: unknown) => {
+        console.error("Failed to report leaving:", reportError);
+      });
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => window.removeEventListener("pagehide", onPageHide);
+  }, [entered]);
 
   const send = useCallback(
     (text: string) => {

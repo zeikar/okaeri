@@ -14,11 +14,21 @@ vi.mock("@charivo/server/openai", () => ({
   },
 }));
 
+const app = vi.hoisted(() => ({ current: undefined as unknown }));
+vi.mock("../../../server/app", () => ({ getApp: () => app.current }));
+
+import { Conversations } from "../../../conversation/conversations";
+import { openDatabase } from "../../../db/sqlite";
 import { POST } from "./route";
+
+const USER_INPUT = { id: "user-1-1", type: "user" };
 
 function post(
   headers: Record<string, string>,
-  body: unknown = { messages: [{ role: "user", content: "hi" }] },
+  body: unknown = {
+    messages: [{ role: "user", content: "hi" }],
+    input: USER_INPUT,
+  },
   signal?: AbortSignal,
 ) {
   return POST(
@@ -45,7 +55,24 @@ beforeEach(() => {
   vi.stubEnv("OKAERI_LLM_API_KEY", "");
   vi.stubEnv("OKAERI_LLM_TIMEOUT_MS", "");
   generate.mockResolvedValue({ content: "Hello!" });
+  const db = openDatabase(":memory:");
+  app.current = {
+    db,
+    conversations: new Conversations({
+      db,
+      scope: { userId: "local", characterId: "okaeri" },
+      now: () => 1_000,
+      timers: { setTimeout: () => undefined, clearTimeout: () => {} },
+      idleMs: 60_000,
+    }),
+  };
 });
+
+function rows(sql: string) {
+  return (app.current as { db: ReturnType<typeof openDatabase> }).db
+    .prepare(sql)
+    .all();
+}
 
 describe("POST /api/chat: caller checks", () => {
   it.each(["text/plain", "application/x-www-form-urlencoded", ""])(
@@ -273,5 +300,62 @@ describe("POST /api/chat: usage log", () => {
     } finally {
       log.mockRestore();
     }
+  });
+});
+
+describe("POST /api/chat: the conversation it keeps", () => {
+  it("writes a user line before the model is asked, and keeps the reply", async () => {
+    generate.mockImplementation(async () => {
+      expect(rows("SELECT role, text FROM turns")).toEqual([
+        { role: "user", text: "hi" },
+      ]);
+      return { content: "Hello!" };
+    });
+    expect((await post(JSON_HEADERS)).status).toBe(200);
+    expect(
+      rows("SELECT input_id, input_type, text FROM pending_replies"),
+    ).toEqual([{ input_id: "user-1-1", input_type: "user", text: "Hello!" }]);
+  });
+
+  it("keeps a user line whose reply failed", async () => {
+    generate.mockRejectedValue(new Error("down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await post(JSON_HEADERS)).status).toBe(500);
+    expect(rows("SELECT role FROM turns")).toEqual([{ role: "user" }]);
+    expect(rows("SELECT * FROM pending_replies")).toEqual([]);
+  });
+
+  it("writes nothing for a cue, and opens no session", async () => {
+    const response = await post(JSON_HEADERS, {
+      messages: [{ role: "system", content: "[Stage direction] greet" }],
+      input: { id: "direction-1-1", type: "direction" },
+    });
+    expect(response.status).toBe(200);
+    expect(rows("SELECT * FROM sessions")).toEqual([]);
+    expect(rows("SELECT input_type FROM pending_replies")).toEqual([
+      { input_type: "direction" },
+    ]);
+  });
+
+  it.each([
+    ["no input", { messages: [{ role: "user", content: "hi" }] }],
+    [
+      "a user input that doesn't end with a user message",
+      {
+        messages: [{ role: "system", content: "x" }],
+        input: USER_INPUT,
+      },
+    ],
+    [
+      "an input of an unknown type",
+      {
+        messages: [{ role: "user", content: "hi" }],
+        input: { id: "x", type: "system" },
+      },
+    ],
+  ])("refuses %s with 400 before the model is asked", async (_label, body) => {
+    expect((await post(JSON_HEADERS, body)).status).toBe(400);
+    expect(generate).not.toHaveBeenCalled();
+    expect(rows("SELECT * FROM turns")).toEqual([]);
   });
 });

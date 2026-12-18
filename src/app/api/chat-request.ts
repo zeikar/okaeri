@@ -21,12 +21,23 @@ import {
   CHAT_MAX_TOOLS_BYTES,
   CHAT_MAX_TOTAL_CHARS,
 } from "./chat-limits";
+import type { ChatInput } from "../../conversation/conversations";
 
 export interface ParsedChatRequest {
   messages: LLMMessage[];
   /** `[]` when the request body omitted `tools`. */
   tools: ToolDefinition[];
+  /** The input the request answers, when the body named one. */
+  input?: ChatInput;
 }
+
+/** Charivo names its inputs `<kind>-<time>-<count>`; anything far longer is not one. */
+const MAX_INPUT_ID_CHARS = 128;
+const INPUT_TYPES: ReadonlySet<unknown> = new Set([
+  "user",
+  "direction",
+  "event",
+]);
 
 export type ParseResult<T> =
   | { success: true; value: T }
@@ -40,6 +51,13 @@ export function parseChatRequest(
   }
 
   const { messages, tools } = body;
+
+  let input: ChatInput | undefined;
+  if (body.input !== undefined) {
+    const result = parseInput(body.input);
+    if (!result.success) return result;
+    input = result.value;
+  }
 
   if (!Array.isArray(messages)) {
     return fail("Messages array is required");
@@ -66,7 +84,7 @@ export function parseChatRequest(
   }
 
   if (tools === undefined) {
-    return ok({ messages: parsedMessages, tools: [] });
+    return ok({ messages: parsedMessages, tools: [], input });
   }
 
   const toolsResult = parseTools(tools);
@@ -74,7 +92,25 @@ export function parseChatRequest(
     return toolsResult;
   }
 
-  return ok({ messages: parsedMessages, tools: toolsResult.value });
+  return ok({ messages: parsedMessages, tools: toolsResult.value, input });
+}
+
+function parseInput(raw: unknown): ParseResult<ChatInput> {
+  if (!isPlainObject(raw)) return fail("input must be an object");
+  const { id, type } = raw;
+  if (
+    typeof id !== "string" ||
+    id.length === 0 ||
+    id.length > MAX_INPUT_ID_CHARS
+  ) {
+    return fail(
+      `input.id must be a string of 1 to ${MAX_INPUT_ID_CHARS} characters`,
+    );
+  }
+  if (!INPUT_TYPES.has(type)) {
+    return fail('input.type must be "user", "direction" or "event"');
+  }
+  return ok({ id, type: type as ChatInput["type"] });
 }
 
 function parseChatMessage(

@@ -7,6 +7,8 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
+import { transaction } from "../db/sqlite";
+
 import {
   checkCandidates,
   type Candidate,
@@ -227,7 +229,7 @@ export class SqliteMemory implements Memory {
     signal?.throwIfAborted();
 
     const at = new Map(chunk.map((turn) => [turn.id, turn.at]));
-    this.transaction(() => {
+    transaction(this.db, () => {
       const done = this.ingestedTurnIds(scope, sessionId);
       if (chunk.some((turn) => done.has(turn.id))) {
         throw new IngestConflictError(
@@ -335,24 +337,6 @@ export class SqliteMemory implements Memory {
       )
       .run(id, scope.userId, scope.characterId);
     return Number(result.changes) > 0;
-  }
-
-  /** Takes the write lock up front, since the body reads before it writes. */
-  private transaction(body: () => void): void {
-    this.db.exec("BEGIN IMMEDIATE");
-    try {
-      body();
-      this.db.exec("COMMIT");
-    } catch (error) {
-      try {
-        this.db.exec("ROLLBACK");
-      } catch {
-        // A failed COMMIT may have rolled back already; the error that
-        // counts is the one rethrown below. (`isTransaction` would say,
-        // but only from Node 22.16.)
-      }
-      throw error;
-    }
   }
 }
 

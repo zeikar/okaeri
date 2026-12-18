@@ -67,9 +67,10 @@ the machine on its own (analytics, CDN fetches).
   browser's system message on every request, keeping the marker text Charivo
   appends for directions and events, so a change, such as a deletion, applies
   from the next line. The route also trims history to the context size. The
-  browser posts through an app-owned `LLMClient` (an interface in
-  `@charivo/core`) that sends each input's turn id and kind, so the route can
-  tell a user line from a cue. The browser only notices events (entry,
+  browser posts through Charivo's remote client, which sends the input each
+  request answers (`input: { id, type }`, `@charivo/llm` 0.19), so the route
+  can tell a user line from a cue, and the browser reports how that turn
+  settled under the same id. The browser only notices events (entry,
   silence, a hidden or visible tab, leaving) and asks the server what to do.
 - **Cascade, typed input and TTS.** Realtime is remote-only, so it is not used.
   TTS is local mlx-audio, as in ikiru. Voice input (STT) comes after the MVP.
@@ -122,8 +123,10 @@ join the session the user's reply opens, so "it went fine" is stored with the
 question it answers; the ones nobody answered are dropped at the next entry.
 
 Turns get ids and times from the app, not from Charivo. A user line is written
-by the chat route before the LLM is called. Her line is written when its
-turn settles: completed, or cancelled after playback began. A line cut after
+by the chat route before the LLM is called. Her line is the reply the route
+kept for that input, written with the time it was made once the browser
+reports (`/api/chat/settled`) that its turn settled heard: completed, or
+cancelled after playback began. A line cut after
 playback began counts as heard in full, because for a plain string line
 Charivo can't say how much was heard. A line cancelled before playback began
 (`heardText === ""`) is never written. A line whose speech (TTS) failed is
@@ -132,8 +135,8 @@ Only acknowledged writes are durable: a line lost with a closing tab before
 the server has it is lost.
 
 A session ends after N minutes without a user line, when the tab is left
-(the browser sends a `pagehide` beacon, and the server, still running, closes
-it), or when the app is next opened and finds a session that was never closed.
+(on `pagehide` the browser sends a keepalive request, and the server, still
+running, closes it; not when the browser keeps the page for back/forward), or when the app is next opened and finds a session that was never closed.
 Closing runs in two steps:
 
 1. **Bookkeeping, no LLM, one transaction.** `endedAt` is set to the last
@@ -260,7 +263,7 @@ says おかえり. Silence remarks stop while the tab is hidden and after K in a
 row go unanswered. M is shorter than the session timeout N.
 
 On entry, the server first does step 1 for any unclosed session (fast, no
-LLM). Step 2 usually finished after the `pagehide` beacon; if it is still
+LLM). Step 2 usually finished after the `pagehide` request; if it is still
 running, the server waits a bounded time while she shows as idle, then aborts
 it (so a local server that runs one request at a time is free for her
 greeting), leaves it for a retry and decides with what it has.
@@ -292,7 +295,8 @@ conversation can bring it back if it is ingested into a new backend.
 ### 4.6 Charivo gaps, fixed first
 
 Status: the first three are fixed in `@charivo/core` 0.45 and
-`@charivo/llm` 0.18, which okaeri uses.
+`@charivo/llm` 0.18, and the fourth in core 0.46 and llm 0.19, which okaeri
+uses.
 
 - OpenAI provider: no `baseURL`, temperature 0 can't be sent
   (`temperature || 0.7`), a fixed 30-second timeout.
@@ -300,6 +304,8 @@ Status: the first three are fixed in `@charivo/core` 0.45 and
   local reply fails even when the server allows it.
 - `LLMProvider.generateResponse` takes no `AbortSignal`, so an interrupted
   reply keeps a local server busy.
+- The browser's `LLMClient` is told only the messages, not which input a
+  request answers, so the route can't tell a user line from a cue (3).
 - Dropped: a reply whose speech failed stays in the brain's history, and that
   is right. Her caption shows the line at `performance:start`, before TTS, so
   it was read; and while TTS is down, rolling each one back would leave the

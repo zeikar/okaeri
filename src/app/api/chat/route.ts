@@ -6,6 +6,8 @@ import { parseChatRequest } from "../chat-request";
 import { TOOL_CALLS_PER_ROUND } from "../chat-limits";
 import { readLLMConfig, type LLMConfig } from "../llm-config";
 import { boundReply } from "../reply-budget";
+import { getApp } from "../../../server/app";
+import { errorKind } from "../../../server/error-kind";
 
 function createProvider({ apiKey, baseURL, model, timeoutMs }: LLMConfig) {
   // The SDK reads OPENAI_LOG when its client is built, and at `debug` it
@@ -59,6 +61,20 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
+  const { messages, tools, input } = parsed.value;
+  // Without it the server can't tell her lines' turns apart (docs/plan.md 3).
+  if (!input) {
+    return NextResponse.json({ error: "input is required" }, { status: 400 });
+  }
+  // A user line is the last message: okaeri registers no tools, so no
+  // tool-call or tool turn follows it.
+  const userLine = input.type === "user" ? messages.at(-1) : undefined;
+  if (input.type === "user" && userLine?.role !== "user") {
+    return NextResponse.json(
+      { error: "A user input must end with a user message" },
+      { status: 400 },
+    );
+  }
 
   // Named in the log, since on a first run it is the likely cause.
   const llm = readLLMConfig();
@@ -70,10 +86,23 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  let conversations;
+  try {
+    conversations = getApp().conversations;
+    // Written before the model is asked, so a line is kept even when her
+    // reply fails or is cut (4.1).
+    if (userLine) conversations.userLine(input.id, userLine.content);
+  } catch (error) {
+    console.error(`Failed to write the line: ${errorKind(error)}`);
+    return NextResponse.json(
+      { error: "Failed to generate response" },
+      { status: 500 },
+    );
+  }
+
   try {
     const llmProvider = createProvider(llm.config);
 
-    const { messages, tools } = parsed.value;
     // The request's signal aborts when the browser does (a line the user cut
     // off), so the model stops working on a reply nobody will hear.
     const result = await llmProvider.generateResponseWithTools(
@@ -82,9 +111,17 @@ export async function POST(request: NextRequest) {
       { signal: request.signal },
     );
 
+    const message = boundReply(result.content);
+    try {
+      conversations.replyProduced(input, message);
+    } catch (error) {
+      // She still answers; only this line goes unwritten.
+      console.error(`Failed to keep the reply: ${errorKind(error)}`);
+    }
+
     return NextResponse.json({
       success: true,
-      message: boundReply(result.content),
+      message,
       // The request budgets assume at most TOOL_CALLS_PER_ROUND calls per
       // round; more would push the next request past the message cap, so
       // the extra calls are dropped.
@@ -100,9 +137,7 @@ export async function POST(request: NextRequest) {
     // (CharivoTimeoutError) from a local server that isn't running
     // (ECONNREFUSED, three causes down through the SDK).
     const status = upstreamStatus(error);
-    const kind = [errorName(error), systemErrorCode(error)]
-      .filter(Boolean)
-      .join(" ");
+    const kind = errorKind(error);
     console.error(
       `LLM provider error${kind ? ` ${kind}` : ""}${
         status === undefined ? "" : ` (upstream status ${status})`
@@ -114,21 +149,4 @@ export async function POST(request: NextRequest) {
       { status: 500 },
     );
   }
-}
-
-/** An error's class name, when it is one: never free text. */
-function errorName(error: unknown): string | undefined {
-  if (!(error instanceof Error)) return undefined;
-  return /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : undefined;
-}
-
-/** The first errno-style code (ECONNREFUSED) in an error's causes. */
-function systemErrorCode(error: unknown): string | undefined {
-  let current: unknown = error;
-  for (let depth = 0; depth < 6 && current instanceof Error; depth++) {
-    const code = (current as { code?: unknown }).code;
-    if (typeof code === "string" && /^E[A-Z]{2,30}$/.test(code)) return code;
-    current = current.cause;
-  }
-  return undefined;
 }

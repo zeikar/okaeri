@@ -12,8 +12,9 @@ local model so no conversation leaves it. Built on
 
 ## Status
 
-A walking skeleton: a placeholder character you can talk to by typing. She
-doesn't remember anything yet. The plan is in [docs/plan.md](./docs/plan.md).
+A walking skeleton: a placeholder character you can talk to by typing. The
+conversations are kept, in `.data/okaeri.db` (gitignored), but she doesn't
+remember them yet. The plan is in [docs/plan.md](./docs/plan.md).
 
 ## Run
 
