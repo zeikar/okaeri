@@ -11,7 +11,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { readLLMConfig } from "../src/app/api/llm-config";
 import { runScenario, showTime, type Run } from "./harness";
-import { judge, type Verdict } from "./judge";
+import { judge, readJudge, type Verdict } from "./judge";
 import { SCENARIOS, type Kind, type Scenario } from "./scenarios";
 
 // Next reads it for the app; here it is read the same way, without
@@ -21,6 +21,7 @@ if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 const llm = readLLMConfig();
 if (!llm.ok) throw new Error(llm.error);
 const config = llm.config;
+const grader = readJudge(config);
 
 type Outcome = {
   scenario: Scenario;
@@ -31,8 +32,8 @@ type Outcome = {
 const outcomes: Outcome[] = [];
 
 // A local server answers one request at a time: scenarios side by side
-// would only queue there, and time out.
-const group = config.baseURL ? describe : describe.concurrent;
+// would only queue there, and time out. Hers or the judge's.
+const group = config.baseURL || grader.local ? describe : describe.concurrent;
 
 group("okaeri", () => {
   for (const scenario of SCENARIOS) {
@@ -42,7 +43,7 @@ group("okaeri", () => {
       outcomes.push(outcome);
       try {
         await runScenario(scenario, config, run);
-        outcome.verdicts = await judge(scenario, run, config);
+        outcome.verdicts = await judge(scenario, run, grader);
       } catch (error) {
         outcome.error = error instanceof Error ? error.message : String(error);
         throw error;
@@ -80,7 +81,7 @@ function summary(all: Outcome[]): string {
         : `${kind}: ${of.filter(passed).length}/${of.length}`;
     })
     .filter(Boolean);
-  return `${config.model}: ${all.filter(passed).length}/${all.length} scenarios passed (${rows.join(", ")})`;
+  return `${config.model}, judged by ${grader.name}: ${all.filter(passed).length}/${all.length} scenarios passed (${rows.join(", ")})`;
 }
 
 function transcript(run: Run): string {

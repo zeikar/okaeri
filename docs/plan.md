@@ -471,9 +471,11 @@ behavior, this document wins. Order:
    with `pnpm test`. It is `pnpm eval` (`eval/`). Each scenario scripts
    earlier visits, both sides, and closes them through the real memory step
    on a fake clock; then the visit itself runs on the server's own code, with
-   Charivo's brain headless in place of the browser, and the same model
-   judges each expectation. A model grading itself is lenient, so a different
-   judge is the first thing to add if scores look too good.
+   Charivo's brain headless in place of the browser, and a model judges each
+   expectation. A model grading itself is lenient, so the judge can be
+   another: any OpenAI-compatible server, or the Claude Code CLI for an
+   account without an API key. Her own model is the default, so a run needs
+   nothing more than the app does.
 6. The memory screen (4.5)
 
 Making the repo public and releasing a Charivo package need approval.
