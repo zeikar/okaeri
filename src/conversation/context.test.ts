@@ -14,8 +14,10 @@ const BUDGETS = contextBudgets(8_192);
 let db: DatabaseSync;
 let memory: InMemoryMemory;
 
+/** Both parts, for what she is told; placement is tested on its own. */
 async function context(now = NOW) {
-  return (await buildContext({ db, scope: SCOPE, memory, now }, BUDGETS)).text;
+  const built = await buildContext({ db, scope: SCOPE, memory, now }, BUDGETS);
+  return `${built.text}\n\n${built.situation}`;
 }
 
 beforeEach(() => {
@@ -189,20 +191,44 @@ describe("buildContext: an item too big for its part", () => {
 });
 
 describe("buildContext: speaking first", () => {
-  it("puts the thread to raise under its own heading, not in the open list", async () => {
+  it("keeps what changes every line out of the stable part", async () => {
+    await memory.add(SCOPE, "면접이 있다");
+    db.prepare(
+      "INSERT INTO relationship (user_id, character_id, last_seen_at, session_count) VALUES (?, ?, ?, 1)",
+    ).run(SCOPE.userId, SCOPE.characterId, NOW - DAY);
+    const a = await buildContext(
+      { db, scope: SCOPE, memory, now: NOW },
+      BUDGETS,
+    );
+    const b = await buildContext(
+      { db, scope: SCOPE, memory, now: NOW + 5 * 60_000 },
+      BUDGETS,
+    );
+    expect(a.text).toBe(b.text);
+    expect(a.text).not.toContain("## Now");
+    expect(a.situation).toContain("## Now");
+    expect(a.situation).not.toBe(b.situation);
+  });
+
+  it("names the thread to raise in the situation, leaving the stable list as it was", async () => {
     const thread = db.prepare(
       `INSERT INTO threads (id, user_id, character_id, text, event_date, expires_at, created_at)
        VALUES (?, ?, ?, ?, NULL, ?, ?)`,
     );
     thread.run("t1", SCOPE.userId, SCOPE.characterId, "면접", NOW + DAY, 1);
     thread.run("t2", SCOPE.userId, SCOPE.characterId, "이사", NOW + DAY, 2);
-    const { text, raised } = await buildContext(
+    const plain = await buildContext(
+      { db, scope: SCOPE, memory, now: NOW },
+      BUDGETS,
+    );
+    const { text, situation, raised } = await buildContext(
       { db, scope: SCOPE, memory, now: NOW, raiseThreadId: "t1" },
       BUDGETS,
     );
     expect(raised).toBe(true);
-    expect(text).toContain("Bring up now:\n- 면접");
-    expect(text.match(/면접/g)).toHaveLength(1);
+    expect(text).toBe(plain.text);
+    expect(situation).toContain("Bring up now (something they mentioned");
+    expect(situation).toContain("- 면접");
     expect(text).toContain("- 이사");
   });
 

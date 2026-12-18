@@ -9,12 +9,29 @@ const her = (content: string): LLMMessage => ({ role: "assistant", content });
 
 const base = {
   context: "## Now",
+  situation: "",
   liveLines: 100,
   inputIsUserLine: true,
   budgetTokens: 10_000,
 };
 
 describe("assemblePrompt", () => {
+  it("puts the situation just before the input, after the history", () => {
+    expect(
+      assemblePrompt([sys("p"), user("a"), her("b"), user("c")], {
+        ...base,
+        context: "memory",
+        situation: "time",
+      }),
+    ).toEqual([
+      sys("p\n\nmemory"),
+      user("a"),
+      her("b"),
+      sys("time"),
+      user("c"),
+    ]);
+  });
+
   it("adds the context after the browser's system message", () => {
     expect(
       assemblePrompt([sys("persona\n\nmarkers"), user("hi")], base),

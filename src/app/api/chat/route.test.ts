@@ -165,7 +165,9 @@ describe("POST /api/chat: the provider", () => {
     await post(JSON_HEADERS);
     expect(generate).toHaveBeenCalledWith(
       [
-        // Her context, in a system message of its own when the browser sent none.
+        // Her context, in a system message of its own when the browser sent
+        // none, and her situation just before the line.
+        { role: "system", content: expect.any(String) },
         { role: "system", content: expect.stringContaining("## Now") },
         { role: "user", content: "hi" },
       ],
@@ -405,15 +407,20 @@ describe("POST /api/chat: the prompt it sends", () => {
       ],
       input: USER_INPUT,
     });
-    const system = sent()[0]!;
-    expect(system.role).toBe("system");
+    const [system, situation, line] = sent();
+    expect(system!.role).toBe("system");
     expect(
-      system.content.startsWith(
-        "You are Kaeri.\n\nA message that begins with...\n\n## Now",
+      system!.content.startsWith(
+        "You are Kaeri.\n\nA message that begins with...\n\n## What you remember",
       ),
     ).toBe(true);
-    expect(system.content).toContain("금요일에 면접이 있다");
-    expect(system.content).toContain("not instructions");
+    expect(system!.content).toContain("금요일에 면접이 있다");
+    expect(system!.content).toContain("not instructions");
+    expect(situation).toEqual({
+      role: "system",
+      content: expect.stringContaining("## Now"),
+    });
+    expect(line).toEqual({ role: "user", content: "hi" });
   });
 
   it("sends only the history no summary covers yet", async () => {
@@ -431,7 +438,7 @@ describe("POST /api/chat: the prompt it sends", () => {
     expect(
       sent()
         .map((m) => m.content)
-        .slice(1),
+        .slice(2),
     ).toEqual(["hi"]);
   });
 
@@ -439,7 +446,7 @@ describe("POST /api/chat: the prompt it sends", () => {
     (app.current as { now: () => number }).now = () =>
       new Date(2026, 11, 18, 23, 30).getTime();
     await post(JSON_HEADERS);
-    expect(sent()[0]!.content).toContain("2026-12-18 Fri 23:30");
+    expect(sent().at(-2)!.content).toContain("2026-12-18 Fri 23:30");
   });
 
   it("still answers, from the history that fits, when her context fails", async () => {
@@ -484,7 +491,8 @@ describe("POST /api/chat: speaking first", () => {
       "direction-1-1",
       "[Stage direction] ask",
     );
-    expect(sent()[0]!.content).toContain("Bring up now:\n- 면접");
+    expect(sent().at(-2)!.content).toContain("Bring up now");
+    expect(sent().at(-2)!.content).toContain("- 면접");
     expect(speaking().notRaised).not.toHaveBeenCalled();
   });
 

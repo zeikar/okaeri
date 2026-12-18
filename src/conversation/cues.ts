@@ -12,4 +12,4 @@ export const RETURN_CUE =
 
 /** The user has come back, and one thing they mentioned is worth asking about. */
 export const RETURN_WITH_THREAD_CUE =
-  'The user has just come back. Say おかえり, then, in one short line in the language you usually speak, ask about the thing under "Bring up now" in what you remember; if nothing is there, just welcome them back.';
+  'The user has just come back. Say おかえり, then, in one short line in the language you usually speak, ask about the thing under "Bring up now"; if nothing is there, just welcome them back.';

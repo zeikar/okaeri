@@ -62,12 +62,15 @@ the machine on its own (analytics, CDN fetches).
   idea of when to speak.
 - **The browser performs, the server decides.** The brain, TTS and rendering
   run in the browser, as in ikiru. Sessions, memory, threads, the
-  speaking-first policy and the prompt live on the server. The chat route
-  adds her context (memory, summaries, open threads, standing requests, time)
-  to the
-  browser's system message on every request, keeping the marker text Charivo
+  speaking-first policy and the prompt live on the server. On every request
+  the chat route adds her context (memory, summaries, open threads, standing
+  requests) to the browser's system message, keeping the marker text Charivo
   appends for directions and events, so a change, such as a deletion, applies
-  from the next line. The route also trims history to the context size. The
+  from the next line. What changes every line (the time, how long it has
+  been, the thread to bring up now) goes instead in a system message just
+  before the input, so the prompt's start stays the same from line to line
+  and a provider's prompt cache, or a local server's reused KV cache, covers
+  it. The route also trims history to the context size. The
   browser posts through Charivo's remote client, which sends the input each
   request answers (`input: { id, type }`, `@charivo/llm` 0.19), so the route
   can tell a user line from a cue, and the browser reports how that turn

@@ -1,7 +1,8 @@
 /**
  * The prompt the chat route sends (docs/plan.md 3, 4.1): the browser's
- * messages, with her context added to its system message and the history cut
- * to what the context doesn't already cover and to the model's size.
+ * messages, with her context added to its system message, her situation in
+ * a system message just before the input, and the history cut to what the
+ * context doesn't already cover and to the model's size.
  */
 import type { LLMMessage } from "@charivo/core";
 
@@ -11,8 +12,10 @@ import { estimateTokens } from "../memory/tokens";
 const MESSAGE_OVERHEAD_TOKENS = 4;
 
 export type PromptOptions = {
-  /** The context block (context.ts). */
+  /** The context's stable part, for the system message (context.ts). */
   context: string;
+  /** The part that changes every line, put just before the input. */
+  situation: string;
   /**
    * How many of the browser's latest history lines the server still needs
    * sent: those of the sessions whose memory step hasn't finished. Older
@@ -41,6 +44,10 @@ export function assemblePrompt(
     .filter((part) => part && part.trim() !== "")
     .join("\n\n");
   const system: LLMMessage = { role: "system", content: systemText };
+  const situation: LLMMessage[] =
+    options.situation.trim() === ""
+      ? []
+      : [{ role: "system", content: options.situation }];
 
   const keep = Math.max(
     0,
@@ -49,7 +56,10 @@ export function assemblePrompt(
   if (keep < history.length) history = keep === 0 ? [] : history.slice(-keep);
 
   // The oldest lines go first when the model's context is full.
-  const fixed = cost(system) + (input ? cost(input) : 0);
+  const fixed =
+    cost(system) +
+    situation.reduce((sum, m) => sum + cost(m), 0) +
+    (input ? cost(input) : 0);
   let used = fixed + history.reduce((sum, m) => sum + cost(m), 0);
   let drop = 0;
   while (drop < history.length && used > options.budgetTokens) {
@@ -58,7 +68,7 @@ export function assemblePrompt(
   }
   history = history.slice(drop);
 
-  return [system, ...history, ...(input ? [input] : [])];
+  return [system, ...history, ...situation, ...(input ? [input] : [])];
 }
 
 function cost(message: LLMMessage): number {

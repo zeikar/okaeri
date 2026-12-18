@@ -90,6 +90,7 @@ export async function POST(request: NextRequest) {
   // next one. Without it she still answers, from the history that fits.
   const promptOptions = {
     context: "",
+    situation: "",
     // Counted before the context is read: a session summarized in between
     // then shows up twice, as its lines and its summary, not as neither.
     liveLines: Number.POSITIVE_INFINITY,
@@ -115,6 +116,7 @@ export async function POST(request: NextRequest) {
       contextBudgets(llm.config.contextTokens),
     );
     promptOptions.context = context.text;
+    promptOptions.situation = context.situation;
     // A thread she wasn't shown can't be raised, so it isn't closed.
     if (raiseThreadId !== null && !context.raised) {
       app.speaking.notRaised(input.id);
