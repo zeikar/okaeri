@@ -68,8 +68,26 @@ export function getApp(): App {
   return holder[APP_KEY];
 }
 
-function createApp(): App {
-  const db = openDatabase(DATABASE_PATH);
+export type AppOptions = {
+  /** `:memory:` for a database that lives only as long as the app. */
+  databasePath?: string;
+  now?: () => number;
+  timers?: Timers;
+  /** Whether she may speak first; read at each decision. */
+  speakFirst?: () => boolean;
+};
+
+/**
+ * Builds the app. The server uses `getApp()`; the evaluation set builds its
+ * own, on a database in memory and a clock of its own.
+ */
+export function createApp({
+  databasePath = DATABASE_PATH,
+  now = Date.now,
+  timers = realTimers,
+  speakFirst = speakFirstSetting,
+}: AppOptions = {}): App {
+  const db = openDatabase(databasePath);
   // A config that is wrong now fails each close call, which waits for it to
   // be fixed; until then the budgets assume a small local model. They are
   // read once: a changed context size applies after a restart.
@@ -85,21 +103,22 @@ function createApp(): App {
     chunkTokens: budgets.chunkTokens,
     factTokens: budgets.factTokens,
     contextTokens: budgets.contextTokens,
+    now,
   });
   const closer = new SessionCloser({
     db,
     scope: SCOPE,
     memory,
     llm: closingLLM,
-    now: Date.now,
+    now,
     partTokens: budgets.partTokens,
     threadTokens: budgets.threadTokens,
   });
   const conversations = new Conversations({
     db,
     scope: SCOPE,
-    now: Date.now,
-    timers: realTimers,
+    now,
+    timers,
     idleMs: SESSION_IDLE_MS,
     // Step 2 runs on after the request or timer that closed the session.
     onClosed: (sessionId) => void closer.close(sessionId),
@@ -107,22 +126,22 @@ function createApp(): App {
   const speaking = new SpeakingFirst({
     db,
     scope: SCOPE,
-    now: Date.now,
-    timers: realTimers,
+    now,
+    timers,
     conversations,
     closer,
-    speakFirst: speakFirstSetting,
+    speakFirst,
     closeWaitMs: ENTRY_CLOSE_WAIT_MS,
   });
   return {
     db,
     scope: SCOPE,
-    now: Date.now,
+    now,
     memory,
     conversations,
     closer,
     speaking,
-    lease: new Lease(Date.now),
+    lease: new Lease(now),
   };
 }
 

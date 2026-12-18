@@ -8,12 +8,7 @@ import { getApp } from "../../../server/app";
 import { errorKind } from "../../../server/error-kind";
 import { tabIdOf } from "../../../server/lease";
 import { createProvider } from "../../../server/llm";
-import {
-  buildContext,
-  CHAT_REPLY_TOKENS,
-  contextBudgets,
-} from "../../../conversation/context";
-import { assemblePrompt } from "../../../conversation/prompt";
+import { turnPrompt } from "../../../server/turn-prompt";
 
 /** The upstream HTTP status, if the error's cause carries one. */
 function upstreamStatus(error: unknown): number | undefined {
@@ -99,46 +94,12 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // Her context goes in fresh on every line, so a deletion applies from the
-  // next one. Without it she still answers, from the history that fits.
-  const promptOptions = {
-    context: "",
-    situation: "",
-    // Counted before the context is read: a session summarized in between
-    // then shows up twice, as its lines and its summary, not as neither.
-    liveLines: Number.POSITIVE_INFINITY,
-    inputIsUserLine: input.type === "user",
-    budgetTokens: llm.config.contextTokens - CHAT_REPLY_TOKENS,
-  };
-  let raiseThreadId: string | null = null;
-  try {
-    promptOptions.liveLines = conversations.liveLineCount();
-    const cue = messages.at(-1);
-    raiseThreadId =
-      input.type === "direction" && cue
-        ? app.speaking.cueAsked(input.id, cue.content)
-        : null;
-    const context = await buildContext(
-      {
-        db: app.db,
-        scope: app.scope,
-        memory: app.memory,
-        now: app.now(),
-        raiseThreadId,
-      },
-      contextBudgets(llm.config.contextTokens),
-    );
-    promptOptions.context = context.text;
-    promptOptions.situation = context.situation;
-    // A thread she wasn't shown can't be raised, so it isn't closed.
-    if (raiseThreadId !== null && !context.raised) {
-      app.speaking.notRaised(input.id);
-    }
-  } catch (error) {
-    console.error(`Failed to add her context: ${errorKind(error)}`);
-    if (raiseThreadId !== null) app.speaking.notRaised(input.id);
-  }
-  const prompt = assemblePrompt(messages, promptOptions);
+  const prompt = await turnPrompt(
+    app,
+    messages,
+    input,
+    llm.config.contextTokens,
+  );
 
   try {
     const llmProvider = createProvider(llm.config);

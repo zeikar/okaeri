@@ -43,6 +43,13 @@ voice otherwise.
 Checks: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`,
 `pnpm build`.
 
+`pnpm eval` plays the evaluation set, 25 Korean scenarios in
+[eval/scenarios.ts](./eval/scenarios.ts), against the configured model and
+has the same model judge her lines. It makes real calls, about 130 a run, so
+it is not part of `pnpm test`. The report, with what she remembered and was
+told for each line, goes to `.data/eval/`; `pnpm eval -t <name>` runs only
+the scenarios whose name matches.
+
 ## License
 
 MIT

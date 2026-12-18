@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "eval": "TZ=Asia/Seoul vitest run -c vitest.eval.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "tts": "uvx --python 3.12 --from 'mlx-audio[server]==0.6.9' mlx_audio.server --host 127.0.0.1 --port 8000 --allowed-origins http://127.0.0.1:3003 --log-dir /tmp/okaeri-tts"
