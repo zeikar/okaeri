@@ -14,8 +14,9 @@ local model so no conversation leaves it. Built on
 
 A walking skeleton: a placeholder character you can talk to by typing. The
 conversations are kept, in `.data/okaeri.db` (gitignored), and a closed one
-is turned into memory items, a summary and open threads (through the same
-LLM), but she doesn't use them yet. The plan is in [docs/plan.md](./docs/plan.md).
+is turned into memory items, a summary, open threads and the requests you
+made of her (through the same LLM), which she is given on every line after.
+She doesn't speak first yet. The plan is in [docs/plan.md](./docs/plan.md).
 
 ## Run
 

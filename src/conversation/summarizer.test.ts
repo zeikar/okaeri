@@ -2,7 +2,7 @@ import type { LLMMessage } from "@charivo/core";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Turn } from "../memory/types";
-import { estimateTokens } from "../memory/tokens";
+import { estimateTokens, truncateToTokens } from "../memory/tokens";
 import {
   MAX_NEW_THREADS,
   SummaryReplyError,
@@ -10,7 +10,6 @@ import {
   parseFinalReply,
   splitByTokens,
   summarizeSession,
-  truncateToTokens,
 } from "./summarizer";
 
 const turn = (id: string, text: string, role: Turn["role"] = "user"): Turn => ({
@@ -39,6 +38,8 @@ describe("parseFinalReply", () => {
         { text: "주말 영화", eventDate: null },
       ],
       resolved: ["thread-b"],
+      requested: [],
+      withdrawn: [],
     });
   });
 
@@ -93,6 +94,8 @@ describe("parseFinalReply: what small models get wrong", () => {
         eventDate: null,
       })),
       resolved: ["thread-a"],
+      requested: [],
+      withdrawn: [],
     });
   });
 
@@ -169,6 +172,8 @@ describe("summarizeSession", () => {
       summary: "ok",
       opened: [],
       resolved: ["thread-a"],
+      requested: [],
+      withdrawn: [],
     });
     expect(prompts).toHaveLength(1);
     const data = JSON.parse(prompts[0][1].content);
@@ -331,6 +336,62 @@ describe("parseFinalReply: quotes a model didn't escape", () => {
       summary: 'wants to be called "boss" now',
       opened: [{ text: 'the "big" interview', eventDate: null }],
       resolved: [],
+      requested: [],
+      withdrawn: [],
     });
+  });
+});
+
+describe("standing requests", () => {
+  const REQUEST_IDS = new Map([["r1", "request-a"]]);
+
+  it("reads new requests as quoted, and maps withdrawn ones back", () => {
+    expect(
+      parseFinalReply(
+        JSON.stringify({
+          summary: "s",
+          newRequests: [" 나를 보스라고 불러 ", "...", "나를 보스라고 불러"],
+          withdrawnRequests: ["R1", "r2"],
+        }),
+        IDS,
+        REQUEST_IDS,
+      ),
+    ).toMatchObject({
+      requested: ["나를 보스라고 불러"],
+      withdrawn: ["request-a"],
+    });
+  });
+
+  it.each([
+    ['{"summary": "s", "newRequests": "none"}'],
+    ['{"summary": "s", "newRequests": [{"text": "x"}]}'],
+    ['{"summary": "s", "withdrawnRequests": "r1"}'],
+  ])("refuses %s", (reply) => {
+    expect(() => parseFinalReply(reply, IDS, REQUEST_IDS)).toThrow(
+      SummaryReplyError,
+    );
+  });
+
+  it("shows the standing requests, aliased, before the threads in their budget", async () => {
+    const llm = {
+      generateResponse: vi.fn(async (_messages: LLMMessage[]) =>
+        Promise.resolve('{"summary": "s", "withdrawnRequests": ["r1"]}'),
+      ),
+    };
+    const result = await summarizeSession(
+      llm,
+      {
+        turns: [turn("a", "hi")],
+        openThreads: [{ id: "t", text: "x".repeat(40), eventDate: null }],
+        requests: [{ id: "request-a", text: "x".repeat(40) }],
+      },
+      // Each costs 22: the request fits in its third of 66, the thread in
+      // what is left.
+      { partTokens: 1_000, threadTokens: 66 },
+    );
+    expect(result.withdrawn).toEqual(["request-a"]);
+    const data = JSON.parse(llm.generateResponse.mock.calls[0]![0][1]!.content);
+    expect(data.standingRequests).toEqual([{ id: "r1", text: "x".repeat(40) }]);
+    expect(data.openThreads).toHaveLength(1);
   });
 });

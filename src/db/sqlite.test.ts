@@ -52,3 +52,27 @@ describe("transaction", () => {
     });
   });
 });
+
+describe("migrations", () => {
+  it("brings a version 1 database up to date, keeping its rows", () => {
+    dir = mkdtempSync(join(tmpdir(), "okaeri-db-"));
+    const path = join(dir, "okaeri.db");
+    const old = new DatabaseSync(path);
+    old.exec(`
+      CREATE TABLE sessions (id TEXT PRIMARY KEY);
+      INSERT INTO sessions VALUES ('s1');
+      PRAGMA user_version = 1;
+    `);
+    old.close();
+
+    const db = openDatabase(path);
+    expect(db.prepare("PRAGMA user_version").get()).toEqual({
+      user_version: SCHEMA_VERSION,
+    });
+    expect(db.prepare("SELECT id FROM sessions").all()).toEqual([{ id: "s1" }]);
+    expect(
+      db.prepare("SELECT COUNT(*) AS n FROM standing_requests").get(),
+    ).toEqual({ n: 0 });
+    db.close();
+  });
+});

@@ -1,0 +1,213 @@
+import type { DatabaseSync } from "node:sqlite";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { openDatabase } from "../db/sqlite";
+import { InMemoryMemory } from "../memory/in-memory-memory";
+import { estimateTokens } from "../memory/tokens";
+import { ago, buildContext, contextBudgets } from "./context";
+
+const SCOPE = { userId: "local", characterId: "okaeri" };
+const NOW = new Date(2026, 11, 18, 14, 5).getTime();
+const DAY = 24 * 60 * 60_000;
+const BUDGETS = contextBudgets(8_192);
+
+let db: DatabaseSync;
+let memory: InMemoryMemory;
+
+function context(now = NOW) {
+  return buildContext({ db, scope: SCOPE, memory, now }, BUDGETS);
+}
+
+beforeEach(() => {
+  db = openDatabase(":memory:");
+  memory = new InMemoryMemory();
+});
+
+describe("buildContext", () => {
+  it("says the time, and that they haven't talked before", async () => {
+    const text = await context();
+    expect(text).toContain("The user's local time: 2026-12-18 Fri 14:05.");
+    expect(text).toContain("You have not talked with them before");
+    expect(text).not.toContain("What you remember");
+    expect(text).not.toContain("late for them");
+  });
+
+  it("notes when it is late for them", async () => {
+    expect(await context(new Date(2026, 11, 18, 23, 30).getTime())).toContain(
+      "late for them",
+    );
+  });
+
+  it("says how long since the last conversation ended", async () => {
+    db.prepare(
+      "INSERT INTO relationship (user_id, character_id, last_seen_at, session_count) VALUES (?, ?, ?, 1)",
+    ).run(SCOPE.userId, SCOPE.characterId, NOW - 3 * DAY);
+    expect(await context()).toContain(
+      "Your previous conversation ended 3 days ago (2026-12-15 Tue 14:05).",
+    );
+  });
+
+  it("lists notes, summaries oldest first, open threads and requests", async () => {
+    await memory.add(SCOPE, "금요일에\n면접이 있다");
+    const session = db.prepare(
+      `INSERT INTO sessions (id, user_id, character_id, started_at, last_user_at, ended_at, summary)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    );
+    session.run(
+      "a",
+      SCOPE.userId,
+      SCOPE.characterId,
+      NOW - 2 * DAY,
+      NOW - 2 * DAY,
+      NOW - 2 * DAY,
+      "older talk",
+    );
+    session.run(
+      "b",
+      SCOPE.userId,
+      SCOPE.characterId,
+      NOW - DAY,
+      NOW - DAY,
+      NOW - DAY,
+      "newer talk",
+    );
+    const thread = db.prepare(
+      `INSERT INTO threads (id, user_id, character_id, text, event_date, expires_at, created_at, closed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    thread.run(
+      "t1",
+      SCOPE.userId,
+      SCOPE.characterId,
+      "금요일 면접",
+      "2026-12-18",
+      NOW + DAY,
+      1,
+      null,
+    );
+    thread.run(
+      "t2",
+      SCOPE.userId,
+      SCOPE.characterId,
+      "closed one",
+      null,
+      NOW + DAY,
+      1,
+      5,
+    );
+    thread.run(
+      "t3",
+      SCOPE.userId,
+      SCOPE.characterId,
+      "expired one",
+      null,
+      NOW - 1,
+      1,
+      null,
+    );
+    db.prepare(
+      `INSERT INTO standing_requests (id, user_id, character_id, text, created_at, withdrawn_at)
+       VALUES ('r1', ?, ?, '나를 보스라고 불러', 1, NULL), ('r2', ?, ?, 'taken back', 1, 2)`,
+    ).run(SCOPE.userId, SCOPE.characterId, SCOPE.userId, SCOPE.characterId);
+
+    const text = await context();
+    expect(text).toContain("금요일에 면접이 있다");
+    expect(text.indexOf("older talk")).toBeLessThan(text.indexOf("newer talk"));
+    expect(text).toContain("- 금요일 면접 (on 2026-12-18)");
+    expect(text).not.toContain("closed one");
+    expect(text).not.toContain("expired one");
+    expect(text).toContain('- "나를 보스라고 불러"');
+    expect(text).not.toContain("taken back");
+  });
+
+  it("keeps each part within its budget", async () => {
+    const session = db.prepare(
+      `INSERT INTO sessions (id, user_id, character_id, started_at, last_user_at, ended_at, summary)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (let i = 0; i < 50; i++) {
+      session.run(
+        `s${i}`,
+        SCOPE.userId,
+        SCOPE.characterId,
+        i,
+        i,
+        i,
+        "가".repeat(200),
+      );
+    }
+    const text = await context();
+    const shown = text
+      .split("\n")
+      .filter((line) => line.includes("가".repeat(200)));
+    expect(shown.length * 208).toBeLessThanOrEqual(BUDGETS.summaryTokens);
+    expect(shown.length).toBeGreaterThan(0);
+  });
+});
+
+describe("buildContext: an item too big for its part", () => {
+  it("cuts a long one to half its part, and still shows the short ones after it", async () => {
+    const session = db.prepare(
+      `INSERT INTO sessions (id, user_id, character_id, started_at, last_user_at, ended_at, summary)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    );
+    session.run("old", SCOPE.userId, SCOPE.characterId, 1, 1, 1, "short talk");
+    session.run(
+      "new",
+      SCOPE.userId,
+      SCOPE.characterId,
+      2,
+      2,
+      2,
+      "가".repeat(2_000),
+    );
+    const request = db.prepare(
+      `INSERT INTO standing_requests (id, user_id, character_id, text, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+    );
+    request.run("a", SCOPE.userId, SCOPE.characterId, "반말로 해", 1);
+    request.run("b", SCOPE.userId, SCOPE.characterId, "나".repeat(30), 2);
+    request.run("c", SCOPE.userId, SCOPE.characterId, "다".repeat(1_000), 3);
+    request.run("d", SCOPE.userId, SCOPE.characterId, "영어로 말하지 마", 0);
+
+    const small = contextBudgets(4_096);
+    const text = await buildContext(
+      { db, scope: SCOPE, memory, now: NOW },
+      small,
+    );
+    const summary = text.split("\n").find((line) => line.includes("가가"))!;
+    expect(summary.endsWith("…")).toBe(true);
+    expect(estimateTokens(summary)).toBeLessThanOrEqual(
+      small.summaryTokens / 2,
+    );
+    expect(text).toContain("short talk");
+    // A request is never cut: one too big is skipped, the rest still show.
+    expect(text).not.toContain("다다");
+    expect(text).toContain("반말로 해");
+    expect(text).toContain('"영어로 말하지 마"');
+  });
+});
+
+describe("contextBudgets", () => {
+  it("caps each part for a big hosted context", () => {
+    expect(contextBudgets(128_000)).toEqual({
+      recallTokens: 1_500,
+      summaryTokens: 1_200,
+      threadTokens: 400,
+      requestTokens: 500,
+    });
+  });
+});
+
+describe("ago", () => {
+  it.each([
+    [20_000, "just now"],
+    [30_000, "a minute ago"],
+    [5 * 60_000, "5 minutes ago"],
+    [90 * 60_000, "2 hours ago"],
+    [30 * 60 * 60_000, "30 hours ago"],
+    [3 * DAY, "3 days ago"],
+  ])("%i ms → %s", (ms, expected) => {
+    expect(ago(ms)).toBe(expected);
+  });
+});

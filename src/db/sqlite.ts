@@ -9,7 +9,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** Opens (creating if needed) the database at `path`, or in memory for ":memory:". */
 export function openDatabase(path: string): DatabaseSync {
@@ -34,15 +34,14 @@ function migrate(db: DatabaseSync): void {
   if (schemaVersion(db) === SCHEMA_VERSION) return;
   transaction(db, () => {
     // Read again under the write lock: another process may have just
-    // created the schema.
+    // migrated it.
     const version = schemaVersion(db);
-    if (version === SCHEMA_VERSION) return;
-    if (version !== 0) {
+    if (version > SCHEMA_VERSION) {
       throw new Error(
         `The database has schema version ${version}, and this app knows ${SCHEMA_VERSION}`,
       );
     }
-    db.exec(SCHEMA_V1);
+    for (const step of MIGRATIONS.slice(version)) db.exec(step);
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });
 }
@@ -125,6 +124,25 @@ const SCHEMA_V1 = `
     PRIMARY KEY (user_id, character_id)
   );
 `;
+
+// Things the user asked her to keep doing ("call me X", "keep it short"),
+// quoted as they said them, until they take one back.
+const SCHEMA_V2 = `
+  CREATE TABLE standing_requests (
+    id                TEXT PRIMARY KEY,
+    user_id           TEXT NOT NULL,
+    character_id      TEXT NOT NULL,
+    text              TEXT NOT NULL,
+    source_session_id TEXT REFERENCES sessions (id) ON DELETE SET NULL,
+    created_at        INTEGER NOT NULL,
+    withdrawn_at      INTEGER
+  );
+  CREATE INDEX standing_requests_scope
+    ON standing_requests (user_id, character_id, withdrawn_at);
+`;
+
+/** Each step takes the schema from its index to the next version. */
+const MIGRATIONS = [SCHEMA_V1, SCHEMA_V2];
 
 /** Runs `body` in one transaction, taking the write lock up front, since a body reads before it writes. */
 export function transaction<T>(db: DatabaseSync, body: () => T): T {

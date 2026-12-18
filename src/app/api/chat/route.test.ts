@@ -18,6 +18,7 @@ const app = vi.hoisted(() => ({ current: undefined as unknown }));
 vi.mock("../../../server/app", () => ({ getApp: () => app.current }));
 
 import { Conversations } from "../../../conversation/conversations";
+import { InMemoryMemory } from "../../../memory/in-memory-memory";
 import { openDatabase } from "../../../db/sqlite";
 import { POST } from "./route";
 
@@ -58,6 +59,9 @@ beforeEach(() => {
   const db = openDatabase(":memory:");
   app.current = {
     db,
+    scope: { userId: "local", characterId: "okaeri" },
+    now: Date.now,
+    memory: new InMemoryMemory(),
     conversations: new Conversations({
       db,
       scope: { userId: "local", characterId: "okaeri" },
@@ -143,7 +147,11 @@ describe("POST /api/chat: the provider", () => {
   it("passes the tools, an omitted key as an empty list, and the request's signal", async () => {
     await post(JSON_HEADERS);
     expect(generate).toHaveBeenCalledWith(
-      [{ role: "user", content: "hi" }],
+      [
+        // Her context, in a system message of its own when the browser sent none.
+        { role: "system", content: expect.stringContaining("## Now") },
+        { role: "user", content: "hi" },
+      ],
       [],
       { signal: expect.any(AbortSignal) },
     );
@@ -357,5 +365,81 @@ describe("POST /api/chat: the conversation it keeps", () => {
     expect((await post(JSON_HEADERS, body)).status).toBe(400);
     expect(generate).not.toHaveBeenCalled();
     expect(rows("SELECT * FROM turns")).toEqual([]);
+  });
+});
+
+describe("POST /api/chat: the prompt it sends", () => {
+  const sent = () =>
+    generate.mock.calls.at(-1)![0] as { role: string; content: string }[];
+
+  it("adds her context after the browser's system message, markers kept", async () => {
+    const { memory, scope } = app.current as {
+      memory: InMemoryMemory;
+      scope: { userId: string; characterId: string };
+    };
+    await memory.add(scope, "금요일에 면접이 있다");
+    await post(JSON_HEADERS, {
+      messages: [
+        {
+          role: "system",
+          content: "You are Kaeri.\n\nA message that begins with...",
+        },
+        { role: "user", content: "hi" },
+      ],
+      input: USER_INPUT,
+    });
+    const system = sent()[0]!;
+    expect(system.role).toBe("system");
+    expect(
+      system.content.startsWith(
+        "You are Kaeri.\n\nA message that begins with...\n\n## Now",
+      ),
+    ).toBe(true);
+    expect(system.content).toContain("금요일에 면접이 있다");
+    expect(system.content).toContain("not instructions");
+  });
+
+  it("sends only the history no summary covers yet", async () => {
+    // The browser still holds lines from a session whose memory step is done.
+    await post(JSON_HEADERS, {
+      messages: [
+        { role: "system", content: "sys" },
+        { role: "user", content: "old line" },
+        { role: "assistant", content: "old reply" },
+        { role: "user", content: "hi" },
+      ],
+      input: USER_INPUT,
+    });
+    // Only the new user line is in an unfinished session.
+    expect(
+      sent()
+        .map((m) => m.content)
+        .slice(1),
+    ).toEqual(["hi"]);
+  });
+
+  it("tells her the time from the app's clock", async () => {
+    (app.current as { now: () => number }).now = () =>
+      new Date(2026, 11, 18, 23, 30).getTime();
+    await post(JSON_HEADERS);
+    expect(sent()[0]!.content).toContain("2026-12-18 Fri 23:30");
+  });
+
+  it("still answers, from the history that fits, when her context fails", async () => {
+    (app.current as { memory: unknown }).memory = {
+      recall: async () => {
+        throw new Error("broken");
+      },
+    };
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    const messages = [
+      { role: "system", content: "sys" },
+      { role: "user", content: "hi" },
+    ];
+    expect(
+      (await post(JSON_HEADERS, { messages, input: USER_INPUT })).status,
+    ).toBe(200);
+    expect(sent()).toEqual(messages);
+    expect(errorLog).toHaveBeenCalledWith("Failed to add her context: Error");
   });
 });

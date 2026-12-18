@@ -63,7 +63,8 @@ the machine on its own (analytics, CDN fetches).
 - **The browser performs, the server decides.** The brain, TTS and rendering
   run in the browser, as in ikiru. Sessions, memory, threads, the
   speaking-first policy and the prompt live on the server. The chat route
-  adds her context (persona, memory, summaries, open threads, time) to the
+  adds her context (memory, summaries, open threads, standing requests, time)
+  to the
   browser's system message on every request, keeping the marker text Charivo
   appends for directions and events, so a change, such as a deletion, applies
   from the next line. The route also trims history to the context size. The
@@ -153,12 +154,21 @@ Closing runs in two steps:
      Friday", "the film for the weekend"). They are what she brings up first
      next time. The call gets the threads opened before this session and
      returns which of them it resolved, so a thread is not opened twice.
+   - **Standing requests**: what the user asked her to keep doing ("call me
+     boss", "keep it short"), quoted in their own words, since a paraphrase
+     loses its force. The call gets the active ones and returns which the
+     user took back; at most twelve stay active, the newest.
 
    The reply is validated: one without a usable summary, or whose lists
    aren't lists, counts as a failure. Small models copy example values and
    invent ids, so a thread id it wasn't shown is dropped and a date that
-   doesn't parse is taken as none. One transaction writes the summary and
-   threads and marks the step done.
+   doesn't parse is taken as none. A request is kept only if one of the
+   session's user lines contains it, and not if it is already active or was
+   taken back after the session ended; a new request and a withdrawal are
+   dated at their session's end, when the user said them. A request is never
+   cut, since its end can turn it around: one over 100 characters is dropped. One
+   transaction writes the summary, threads and requests and marks the step
+   done.
 
    Step 2 is not one transaction: each ingested chunk stays committed, and a
    retry picks up from the chunks not yet in the ledger.
@@ -176,10 +186,17 @@ retry button. Deleting a session's conversation stops its step 2: it is no
 longer retried, a run in progress is aborted and its unfinished results are
 discarded. Memory items it already wrote stay, as in 4.5.
 
-When a session's step 2 completes while the app stays open, the brain's
-history is cleared; the next session starts from the prompt, which now has the
-summary. Until then the history stays, so she doesn't forget the conversation
-while it is being summarized.
+Once a session's step 2 completes, the chat route stops sending its lines
+from the history the browser keeps; the prompt has its summary instead.
+Until then they are sent, so she doesn't forget the conversation while it is
+being summarized. The route counts the lines this visit still needs (every
+line from its earliest session not yet summarized on, her held lines, her
+replies not yet reported) and sends only that many of the latest, since the
+browser's history holds them in that order; then it drops the oldest to fit
+the context size, after her context and a reply's room. Her context is capped
+per part, and each item at half its part, so a big hosted context doesn't
+carry thousands of tokens of memory on every line and one long item doesn't
+hide the rest.
 
 A thread holds its text, its source session, an event date if it has one, an
 expiry, and when it was closed. It expires a while after its event date, or
@@ -278,7 +295,8 @@ greeting), leaves it for a retry and decides with what it has.
 
 When the policy says speak, it picks at most one thread. The cue goes to the
 brain as a `direction` with fixed text; the thread's text, which came from the
-user, goes in the request's untrusted data block, never into the cue. The
+user, goes in her context's list of what she remembers (framed as
+information, not instructions), never into the cue. The
 server remembers which thread the cue was for and closes it when her line for
 that cue is written. Telling her to raise the thread first is part of the
 persona. A cue is dropped if the user has spoken since the policy decided, or
@@ -293,8 +311,8 @@ memory beyond the rule in 4.1.
 
 ### 4.5 The memory screen
 
-It lists, adds and deletes memory items; lists session summaries and open
-threads, each deletable; shows stuck sessions with a retry button; and can
+It lists, adds and deletes memory items; lists session summaries, open
+threads and standing requests, each deletable; shows stuck sessions with a retry button; and can
 delete the kept conversations. Deleting removes that record from every later
 prompt. It doesn't chase the same information into other records: a summary
 that mentions a deleted item stays until it is deleted too, and a kept

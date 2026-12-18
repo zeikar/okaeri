@@ -7,6 +7,12 @@ import { boundReply } from "../reply-budget";
 import { getApp } from "../../../server/app";
 import { errorKind } from "../../../server/error-kind";
 import { createProvider } from "../../../server/llm";
+import {
+  buildContext,
+  CHAT_REPLY_TOKENS,
+  contextBudgets,
+} from "../../../conversation/context";
+import { assemblePrompt } from "../../../conversation/prompt";
 
 /** The upstream HTTP status, if the error's cause carries one. */
 function upstreamStatus(error: unknown): number | undefined {
@@ -55,9 +61,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  let app;
   let conversations;
   try {
-    conversations = getApp().conversations;
+    app = getApp();
+    conversations = app.conversations;
     // Written before the model is asked, so a line is kept even when her
     // reply fails or is cut (4.1).
     if (userLine) conversations.userLine(input.id, userLine.content);
@@ -69,16 +77,35 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Her context goes in fresh on every line, so a deletion applies from the
+  // next one. Without it she still answers, from the history that fits.
+  const promptOptions = {
+    context: "",
+    // Counted before the context is read: a session summarized in between
+    // then shows up twice, as its lines and its summary, not as neither.
+    liveLines: Number.POSITIVE_INFINITY,
+    inputIsUserLine: input.type === "user",
+    budgetTokens: llm.config.contextTokens - CHAT_REPLY_TOKENS,
+  };
+  try {
+    promptOptions.liveLines = conversations.liveLineCount();
+    promptOptions.context = await buildContext(
+      { db: app.db, scope: app.scope, memory: app.memory, now: app.now() },
+      contextBudgets(llm.config.contextTokens),
+    );
+  } catch (error) {
+    console.error(`Failed to add her context: ${errorKind(error)}`);
+  }
+  const prompt = assemblePrompt(messages, promptOptions);
+
   try {
     const llmProvider = createProvider(llm.config);
 
     // The request's signal aborts when the browser does (a line the user cut
     // off), so the model stops working on a reply nobody will hear.
-    const result = await llmProvider.generateResponseWithTools(
-      messages,
-      tools,
-      { signal: request.signal },
-    );
+    const result = await llmProvider.generateResponseWithTools(prompt, tools, {
+      signal: request.signal,
+    });
 
     const message = boundReply(result.content);
     try {

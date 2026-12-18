@@ -6,6 +6,7 @@ import { InMemoryMemory } from "../memory/in-memory-memory";
 import { SqliteMemory } from "../memory/sqlite-memory";
 import type { Memory } from "../memory/types";
 import {
+  MAX_ACTIVE_REQUESTS,
   MAX_FAILURES,
   SessionCloser,
   THREAD_GRACE_MS,
@@ -36,7 +37,12 @@ function make(): SessionCloser {
 }
 
 /** A session of one user line, starting `agoMs` before NOW, 30 s long. */
-function addSession(id: string, ended = true, agoMs = 60_000) {
+function addSession(
+  id: string,
+  ended = true,
+  agoMs = 60_000,
+  line = "금요일에 면접 있어",
+) {
   db.prepare(
     `INSERT INTO sessions (id, user_id, character_id, started_at, last_user_at, ended_at)
      VALUES (?, ?, ?, ?, ?, ?)`,
@@ -50,7 +56,7 @@ function addSession(id: string, ended = true, agoMs = 60_000) {
   );
   db.prepare(
     "INSERT INTO turns (id, session_id, role, text, at) VALUES (?, ?, 'user', ?, ?)",
-  ).run(`${id}-t1`, id, "금요일에 면접 있어", NOW - agoMs);
+  ).run(`${id}-t1`, id, line, NOW - agoMs);
 }
 
 function addThread(
@@ -341,6 +347,136 @@ describe("SessionCloser with SqliteMemory", () => {
     expect((await memory.list(SCOPE)).map((item) => item.text)).toEqual([
       "금요일에 면접이 있다",
     ]);
+  });
+});
+
+describe("SessionCloser: standing requests", () => {
+  function requests() {
+    return db
+      .prepare(
+        "SELECT id, text, withdrawn_at FROM standing_requests ORDER BY created_at, rowid",
+      )
+      .all();
+  }
+
+  it("keeps new requests and withdraws the ones taken back", async () => {
+    addSession("s0", true, 600_000);
+    addSession("s1", true, 60_000, "이제부터 존댓말로 해줘.");
+    db.prepare(
+      `INSERT INTO standing_requests (id, user_id, character_id, text, source_session_id, created_at)
+       VALUES ('old', ?, ?, '반말로 해줘', 's0', 1)`,
+    ).run(SCOPE.userId, SCOPE.characterId);
+    replies.push(
+      JSON.stringify({
+        summary: "s",
+        newRequests: ["존댓말로 해줘"],
+        withdrawnRequests: ["r1"],
+      }),
+    );
+    await make().close("s1");
+    const data = JSON.parse(llm.generateResponse.mock.calls[0][0][1].content);
+    expect(data.standingRequests).toEqual([{ id: "r1", text: "반말로 해줘" }]);
+    expect(requests()).toEqual([
+      // Taken back at the session's end, when the user said so.
+      { id: "old", text: "반말로 해줘", withdrawn_at: NOW - 30_000 },
+      { id: "new1", text: "존댓말로 해줘", withdrawn_at: null },
+    ]);
+  });
+
+  it("keeps only the newest requests active", async () => {
+    addSession("s1", true, 60_000, "please do one more thing");
+    const insert = db.prepare(
+      `INSERT INTO standing_requests (id, user_id, character_id, text, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+    );
+    for (let i = 0; i < MAX_ACTIVE_REQUESTS; i++) {
+      insert.run(`r${i}`, SCOPE.userId, SCOPE.characterId, `ask ${i}`, i);
+    }
+    replies.push('{"summary": "s", "newRequests": ["one more"]}');
+    await make().close("s1");
+    const active = db
+      .prepare(
+        "SELECT id FROM standing_requests WHERE withdrawn_at IS NULL ORDER BY created_at",
+      )
+      .all()
+      .map((row) => (row as { id: string }).id);
+    expect(active).toHaveLength(MAX_ACTIVE_REQUESTS);
+    expect(active).not.toContain("r0");
+    expect(active).toContain("new1");
+  });
+});
+
+describe("SessionCloser: which requests are kept", () => {
+  function active() {
+    return db
+      .prepare(
+        "SELECT text, created_at FROM standing_requests WHERE withdrawn_at IS NULL ORDER BY rowid",
+      )
+      .all();
+  }
+
+  it("keeps only the user's own words, once, dated at the session's end", async () => {
+    addSession("s1", true, 60_000, '앞으로 나를 "보스"라고   불러!');
+    db.prepare(
+      `INSERT INTO standing_requests (id, user_id, character_id, text, created_at)
+       VALUES ('a', ?, ?, '짧게 말해', 1)`,
+    ).run(SCOPE.userId, SCOPE.characterId);
+    replies.push(
+      JSON.stringify({
+        summary: "s",
+        newRequests: [
+          '나를 "보스"라고 불러',
+          "Call me boss from now on",
+          "짧게 말해",
+          "반말로 해",
+        ],
+      }),
+    );
+    await make().close("s1");
+    expect(active()).toEqual([
+      { text: "짧게 말해", created_at: 1 },
+      { text: '나를 "보스"라고 불러', created_at: NOW - 30_000 },
+    ]);
+  });
+
+  it("keeps a request asked again after an earlier session, closed late, took it back", async () => {
+    addSession("a", true, 600_000, "이제 반말 그만해");
+    addSession("b", true, 60_000, "역시 반말로 해줘");
+    db.prepare(
+      `INSERT INTO standing_requests (id, user_id, character_id, text, created_at)
+       VALUES ('old', ?, ?, '반말로 해줘', 1)`,
+    ).run(SCOPE.userId, SCOPE.characterId);
+    replies.push('{"summary": "a", "withdrawnRequests": ["r1"]}');
+    replies.push('{"summary": "b", "newRequests": ["반말로 해줘"]}');
+    const closer = make();
+    await closer.close("a");
+    await closer.close("b");
+    expect(active()).toEqual([
+      { text: "반말로 해줘", created_at: NOW - 30_000 },
+    ]);
+  });
+
+  it("drops a fragment, and one too long to keep whole", async () => {
+    addSession("s1", true, 60_000, `나를 보스라고 불러 ${"아".repeat(120)}`);
+    replies.push(
+      JSON.stringify({
+        summary: "s",
+        newRequests: ["보스", `나를 보스라고 불러 ${"아".repeat(120)}`],
+      }),
+    );
+    await make().close("s1");
+    expect(active()).toEqual([]);
+  });
+
+  it("doesn't bring back a request taken back after the session ended", async () => {
+    addSession("late", true, 600_000, "나를 보스라고 불러");
+    db.prepare(
+      `INSERT INTO standing_requests (id, user_id, character_id, text, created_at, withdrawn_at)
+       VALUES ('gone', ?, ?, '나를 보스라고 불러', 1, ?)`,
+    ).run(SCOPE.userId, SCOPE.characterId, NOW - 60_000);
+    replies.push('{"summary": "s", "newRequests": ["나를 보스라고 불러"]}');
+    await make().close("late");
+    expect(active()).toEqual([]);
   });
 });
 

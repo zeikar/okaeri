@@ -297,3 +297,51 @@ describe("Conversations: the order things arrive in", () => {
     expect(turns()).toEqual(["assistant@1000000: hello?", "user@1000000: hi"]);
   });
 });
+
+describe("Conversations: the lines the browser still needs to send", () => {
+  it("counts this visit's lines no summary covers yet", () => {
+    const talk = make();
+    talk.entered();
+    talk.replyProduced({ id: "d1", type: "direction" }, "hi there");
+    talk.settled("d1", true);
+    expect(talk.liveLineCount()).toBe(1); // the held greeting
+
+    talk.userLine("u1", "hi");
+    talk.replyProduced({ id: "u1", type: "user" }, "hey");
+    expect(talk.liveLineCount()).toBe(3); // greeting, line, unreported reply
+    talk.settled("u1", true);
+    expect(talk.liveLineCount()).toBe(3);
+
+    talk.left();
+    expect(talk.liveLineCount()).toBe(3); // closed, its memory step not done
+    db.prepare("UPDATE sessions SET memory_done_at = 1").run();
+    expect(talk.liveLineCount()).toBe(0);
+  });
+
+  it("doesn't count an earlier visit's unfinished session", () => {
+    const talk = make();
+    talk.userLine("u1", "hi");
+    talk.left();
+    clock.now += MINUTE;
+    talk.entered();
+    expect(talk.liveLineCount()).toBe(0);
+  });
+
+  it("counts a summarized session that sits after one not yet summarized", () => {
+    const talk = make();
+    talk.entered();
+    talk.userLine("a1", "first");
+    clock.now += 31 * MINUTE;
+    talk.closeIfIdle(); // A closes; its step fails, so it stays unsummarized
+    talk.userLine("b1", "second");
+    talk.userLine("b2", "third");
+    clock.now += 31 * MINUTE;
+    talk.closeIfIdle(); // B closes and is summarized
+    db.prepare(
+      "UPDATE sessions SET memory_done_at = 1 WHERE id = (SELECT session_id FROM turns WHERE input_id = 'b1')",
+    ).run();
+    talk.userLine("c1", "fourth");
+    // A, B and C: keeping the latest four reaches back to A's line.
+    expect(talk.liveLineCount()).toBe(4);
+  });
+});

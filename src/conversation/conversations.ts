@@ -51,6 +51,11 @@ export class Conversations {
   private readonly newId: () => string;
   private readonly onClosed: (sessionId: string) => void;
   private idleTimer: unknown = undefined;
+  /**
+   * When this visit's entry was reported; 0 until one is (a server started
+   * mid-visit), which makes `liveLineCount` count more, never less.
+   */
+  private visitStartedAt = 0;
 
   constructor(options: ConversationsOptions) {
     this.db = options.db;
@@ -180,6 +185,7 @@ export class Conversations {
    * tab went without closing it; her lines nobody answered then are dropped.
    */
   entered(): void {
+    this.visitStartedAt = this.now();
     this.closeOpenSession();
     transaction(this.db, () => {
       this.db
@@ -195,6 +201,48 @@ export class Conversations {
   left(): void {
     this.closeOpenSession();
     transaction(this.db, () => this.dropPendingReplies());
+  }
+
+  /**
+   * How many lines of this visit the browser's history holds that no summary
+   * covers yet: those of its sessions whose memory step hasn't finished, her
+   * lines held for a session, and her replies not yet reported. The chat
+   * route sends only that many of the latest history lines (4.1: once a
+   * session's memory step is done, it is the summary that carries it).
+   */
+  liveLineCount(): number {
+    const { userId, characterId } = this.scope;
+    const count = (sql: string, ...params: (string | number)[]) =>
+      (this.db.prepare(sql).get(...params) as { n: number }).n;
+    // The route keeps the latest lines, so from the earliest session not
+    // yet summarized on, every line counts: a summarized session after it
+    // (an earlier one failed its step) is in the browser's history between.
+    return (
+      count(
+        `SELECT COUNT(*) AS n FROM turns t JOIN sessions s ON s.id = t.session_id
+         WHERE s.user_id = ? AND s.character_id = ?
+           AND s.started_at >= (
+             SELECT MIN(started_at) FROM sessions
+             WHERE user_id = ? AND character_id = ? AND started_at >= ?
+               AND (ended_at IS NULL OR memory_done_at IS NULL)
+           )`,
+        userId,
+        characterId,
+        userId,
+        characterId,
+        this.visitStartedAt,
+      ) +
+      count(
+        "SELECT COUNT(*) AS n FROM held_lines WHERE user_id = ? AND character_id = ?",
+        userId,
+        characterId,
+      ) +
+      count(
+        "SELECT COUNT(*) AS n FROM pending_replies WHERE user_id = ? AND character_id = ?",
+        userId,
+        characterId,
+      )
+    );
   }
 
   /** Ends the open session if its last user line is `idleMs` old. */

@@ -20,7 +20,7 @@ import { SessionCloser } from "../conversation/session-closer";
 import { openDatabase } from "../db/sqlite";
 import { createLLMExtractor } from "../memory/llm-extractor";
 import { SqliteMemory } from "../memory/sqlite-memory";
-import type { Memory } from "../memory/types";
+import type { Memory, MemoryScope } from "../memory/types";
 import { closingLLM } from "./llm";
 
 /** The database file, in the gitignored `.data/` folder. */
@@ -34,6 +34,9 @@ const SCOPE = { userId: "local", characterId: CHARACTER.id };
 
 export type App = {
   db: DatabaseSync;
+  scope: MemoryScope;
+  /** The one clock: tests drive time through it (docs/plan.md 5). */
+  now: () => number;
   memory: Memory;
   conversations: Conversations;
   closer: SessionCloser;
@@ -95,5 +98,5 @@ function createApp(): App {
     // Step 2 runs on after the request or timer that closed the session.
     onClosed: (sessionId) => void closer.close(sessionId),
   });
-  return { db, memory, conversations, closer };
+  return { db, scope: SCOPE, now: Date.now, memory, conversations, closer };
 }

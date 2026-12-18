@@ -16,3 +16,16 @@ export function estimateTokens(text: string): number {
   }
   return wide + Math.ceil((text.length - wideLength) / 4);
 }
+
+/** The longest start of `text` within `budget` estimated tokens. */
+export function truncateToTokens(text: string, budget: number): string {
+  if (estimateTokens(text) <= budget) return text;
+  let low = 0;
+  let high = text.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (estimateTokens(text.slice(0, mid)) <= budget) low = mid;
+    else high = mid - 1;
+  }
+  return text.slice(0, low);
+}

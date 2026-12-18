@@ -23,6 +23,7 @@ import { errorKind, isUnreachable } from "../server/error-kind";
 import {
   summarizeSession,
   type OpenThread,
+  type StandingRequest,
   type SummarizerLLM,
 } from "./summarizer";
 
@@ -34,6 +35,9 @@ export const THREAD_GRACE_MS = 3 * DAY_MS;
 export const THREAD_LIFETIME_MS = 14 * DAY_MS;
 /** The open threads the summary call is shown, newest first, within its budget. */
 const MAX_SHOWN_THREADS = 20;
+/** The standing requests kept active at once, newest first. */
+export const MAX_ACTIVE_REQUESTS = 12;
+const MIN_REQUEST_CHARS = 3;
 
 export type SessionCloserOptions = {
   db: DatabaseSync;
@@ -187,9 +191,10 @@ export class SessionCloser {
       const turns = this.turns(sessionId);
       await this.memory.ingest(this.scope, sessionId, turns, { signal });
       const openThreads = this.openThreads(session);
+      const requests = this.activeRequests(session);
       const result = await summarizeSession(
         this.llm,
-        { turns, openThreads },
+        { turns, openThreads, requests },
         {
           partTokens: this.partTokens,
           threadTokens: this.threadTokens,
@@ -197,7 +202,7 @@ export class SessionCloser {
         },
       );
       signal.throwIfAborted();
-      this.finish(sessionId, result);
+      this.finish(sessionId, turns, result);
     } catch (error) {
       if (signal.aborted) return;
       if (isUnreachable(error)) {
@@ -219,6 +224,7 @@ export class SessionCloser {
 
   private finish(
     sessionId: string,
+    turns: Turn[],
     result: Awaited<ReturnType<typeof summarizeSession>>,
   ): void {
     const now = this.now();
@@ -252,11 +258,91 @@ export class SessionCloser {
       for (const id of result.resolved) {
         resolve.run(now, id, this.scope.userId, this.scope.characterId);
       }
+      const withdraw = this.db.prepare(
+        `UPDATE standing_requests SET withdrawn_at = ?
+         WHERE id = ? AND user_id = ? AND character_id = ? AND withdrawn_at IS NULL`,
+      );
+      for (const id of result.withdrawn) {
+        // Dated, like a new request, at the session's end: the time the user
+        // said it, not the time a late step 2 ran.
+        withdraw.run(from, id, this.scope.userId, this.scope.characterId);
+      }
+      const request = this.db.prepare(
+        `INSERT INTO standing_requests
+           (id, user_id, character_id, text, source_session_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      );
+      for (const text of this.newRequests(result.requested, turns, from)) {
+        // Dated at its session's end, so one closed late doesn't outrank
+        // what the user asked since.
+        request.run(
+          this.newId(),
+          this.scope.userId,
+          this.scope.characterId,
+          text,
+          sessionId,
+          from,
+        );
+      }
+      // Only the newest stay active: an old one nobody restated gives way.
+      this.db
+        .prepare(
+          `UPDATE standing_requests SET withdrawn_at = ?
+           WHERE user_id = ? AND character_id = ? AND withdrawn_at IS NULL
+             AND id NOT IN (
+               SELECT id FROM standing_requests
+               WHERE user_id = ? AND character_id = ? AND withdrawn_at IS NULL
+               ORDER BY created_at DESC, rowid DESC LIMIT ?
+             )`,
+        )
+        .run(
+          from,
+          this.scope.userId,
+          this.scope.characterId,
+          this.scope.userId,
+          this.scope.characterId,
+          MAX_ACTIVE_REQUESTS,
+        );
       this.db
         .prepare(
           "UPDATE sessions SET summary = ?, memory_done_at = ? WHERE id = ?",
         )
         .run(result.summary, now, sessionId);
+    });
+  }
+
+  /**
+   * The requests worth keeping: the user's own words, from one of the
+   * session's user lines (a model paraphrases, or takes her line or a
+   * one-off for one), not one already active, and not one the user took
+   * back after this session ended.
+   */
+  private newRequests(
+    requested: string[],
+    turns: Turn[],
+    sessionEnd: number,
+  ): string[] {
+    const said = turns
+      .filter((turn) => turn.role === "user")
+      .map((turn) => normalizeRequest(turn.text));
+    const rows = this.db
+      .prepare(
+        `SELECT text, withdrawn_at FROM standing_requests
+         WHERE user_id = ? AND character_id = ?
+           AND (withdrawn_at IS NULL OR withdrawn_at > ?)`,
+      )
+      .all(this.scope.userId, this.scope.characterId, sessionEnd) as {
+      text: string;
+    }[];
+    const known = new Set(rows.map((row) => normalizeRequest(row.text)));
+    return requested.filter((text) => {
+      const quoted = normalizeRequest(text);
+      // A word from a line ("보스") is not a request; "반말해" is.
+      if ([...quoted].length < MIN_REQUEST_CHARS || known.has(quoted)) {
+        return false;
+      }
+      known.add(quoted);
+      return said.some((line) => line.includes(quoted));
     });
   }
 
@@ -287,6 +373,23 @@ export class SessionCloser {
          WHERE session_id = ? ORDER BY at, rowid`,
       )
       .all(sessionId) as Turn[];
+  }
+
+  /** Active standing requests from earlier sessions, newest first. */
+  private activeRequests(session: SessionRow): StandingRequest[] {
+    return this.db
+      .prepare(
+        `SELECT r.id, r.text FROM standing_requests r
+         LEFT JOIN sessions s ON s.id = r.source_session_id
+         WHERE r.user_id = ? AND r.character_id = ? AND r.withdrawn_at IS NULL
+           AND (r.source_session_id IS NULL OR s.ended_at <= ?)
+         ORDER BY r.created_at DESC, r.rowid DESC`,
+      )
+      .all(
+        this.scope.userId,
+        this.scope.characterId,
+        session.started_at,
+      ) as StandingRequest[];
   }
 
   /**
@@ -335,4 +438,14 @@ export function threadExpiry(
     expiry = new Date(year, month - 1, day + 1).getTime() + THREAD_GRACE_MS;
   }
   return Math.max(expiry, now + DAY_MS);
+}
+
+/** A request compared as the user typed it, give or take spacing, case and quote marks. */
+function normalizeRequest(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^["'“”‘’「」『』]+|["'“”‘’「」『』.!?~。！？]+$/gu, "")
+    .trim();
 }
