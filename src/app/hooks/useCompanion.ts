@@ -19,7 +19,7 @@ import {
 import { createTTSManager } from "@charivo/tts";
 
 import { CHARACTER, MODEL_PATH } from "../../character";
-import { MAX_HISTORY_TURNS } from "../api/chat-limits";
+import { CLIENT_LLM_TIMEOUT_MS, MAX_HISTORY_TURNS } from "../api/chat-limits";
 import { ENTRY_CUE } from "../lib/cues";
 import { loadTTSPlayer } from "../lib/tts-player";
 
@@ -125,7 +125,10 @@ export function useCompanion({
         // OpenAI, which keeps them in place (ikiru's `directionRole: "user"`
         // was for Gemini, docs/plan.md 2).
         const llm = createLLMManager(
-          createRemoteLLMClient({ apiEndpoint: "/api/chat" }),
+          createRemoteLLMClient({
+            apiEndpoint: "/api/chat",
+            timeoutMs: CLIENT_LLM_TIMEOUT_MS,
+          }),
           { maxHistoryTurns: MAX_HISTORY_TURNS },
         );
         const brain = createCascadeBrain(llm);

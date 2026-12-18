@@ -19,12 +19,14 @@ import { POST } from "./route";
 function post(
   headers: Record<string, string>,
   body: unknown = { messages: [{ role: "user", content: "hi" }] },
+  signal?: AbortSignal,
 ) {
   return POST(
     new NextRequest("http://127.0.0.1:3003/api/chat", {
       method: "POST",
       headers,
       body: typeof body === "string" ? body : JSON.stringify(body),
+      signal,
     }),
   );
 }
@@ -37,6 +39,11 @@ beforeEach(() => {
   configs.length = 0;
   openaiLogAtCreate = undefined;
   vi.stubEnv("OPENAI_API_KEY", "test-key");
+  // Unset whatever the shell running the tests has.
+  vi.stubEnv("OKAERI_LLM_BASE_URL", "");
+  vi.stubEnv("OKAERI_LLM_MODEL", "");
+  vi.stubEnv("OKAERI_LLM_API_KEY", "");
+  vi.stubEnv("OKAERI_LLM_TIMEOUT_MS", "");
   generate.mockResolvedValue({ content: "Hello!" });
 });
 
@@ -82,18 +89,57 @@ describe("POST /api/chat: the provider", () => {
       {
         apiKey: "test-key",
         model: "gpt-5.6-terra",
+        timeoutMs: 30_000,
         reasoningEffort: "none",
         onUsage: expect.any(Function),
       },
     ]);
   });
 
-  it("passes an omitted tools key to the provider as an empty list", async () => {
+  it("builds it for a local server, with no reasoning parameter and never the OpenAI key", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "sk-openai");
+    vi.stubEnv("OKAERI_LLM_BASE_URL", "http://127.0.0.1:11434/v1");
+    vi.stubEnv("OKAERI_LLM_MODEL", "qwen3:8b");
+    vi.stubEnv("OKAERI_LLM_TIMEOUT_MS", "120000");
+    await post(JSON_HEADERS);
+    expect(configs).toEqual([
+      {
+        apiKey: "local",
+        baseURL: "http://127.0.0.1:11434/v1",
+        model: "qwen3:8b",
+        timeoutMs: 120_000,
+        onUsage: expect.any(Function),
+      },
+    ]);
+  });
+
+  it("passes the tools, an omitted key as an empty list, and the request's signal", async () => {
     await post(JSON_HEADERS);
     expect(generate).toHaveBeenCalledWith(
       [{ role: "user", content: "hi" }],
       [],
+      { signal: expect.any(AbortSignal) },
     );
+  });
+
+  it("answers 499 without logging an error when the browser aborted", async () => {
+    const browser = new AbortController();
+    generate.mockImplementation(
+      (_messages, _tools, options: { signal: AbortSignal }) =>
+        new Promise((_, reject) => {
+          options.signal.addEventListener("abort", () =>
+            reject(options.signal.reason),
+          );
+        }),
+    );
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const response = post(JSON_HEADERS, undefined, browser.signal);
+    await vi.waitFor(() => expect(generate).toHaveBeenCalled());
+    browser.abort();
+
+    expect((await response).status).toBe(499);
+    expect(errorLog).not.toHaveBeenCalled();
   });
 
   it("forces OPENAI_LOG off before the provider is built", async () => {
@@ -160,6 +206,46 @@ describe("POST /api/chat: errors", () => {
         for (const arg of call) expect(typeof arg).toBe("string");
       }
     }
+  });
+});
+
+describe("POST /api/chat: error kinds", () => {
+  /** The chain the SDK really produces when nothing listens on the port. */
+  function refusedConnection(): Error {
+    const errno = Object.assign(new Error("connect ECONNREFUSED"), {
+      code: "ECONNREFUSED",
+    });
+    const fetchError = new TypeError("fetch failed", { cause: errno });
+    const sdkError = new Error("Connection error.", { cause: fetchError });
+    return Object.assign(
+      new Error("OpenAI request failed", { cause: sdkError }),
+      { name: "CharivoProviderError", code: "CHARIVO_PROVIDER_ERROR" },
+    );
+  }
+
+  it.each([
+    [
+      "a timeout",
+      () =>
+        Object.assign(new Error("timed out"), { name: "CharivoTimeoutError" }),
+      "LLM provider error CharivoTimeoutError",
+    ],
+    [
+      "a local server that isn't running",
+      refusedConnection,
+      "LLM provider error CharivoProviderError ECONNREFUSED",
+    ],
+    [
+      "a name that is free text",
+      () => Object.assign(new Error("x"), { name: "Bad name: sk-123" }),
+      "LLM provider error",
+    ],
+  ])("names %s without its text", async (_label, makeError, expected) => {
+    generate.mockRejectedValue(makeError());
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect((await post(JSON_HEADERS)).status).toBe(500);
+    expect(errorLog).toHaveBeenCalledWith(expected);
   });
 });
 

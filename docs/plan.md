@@ -57,8 +57,8 @@ the machine on its own (analytics, CDN fetches).
   over A2A, later: the call is async, and its result comes back as
   `brain.submit({ kind: "event", ... })`, which she tells in her own voice. An
   agent is never her brain: an agent harness such as OpenClaw runs for
-  minutes, and Charivo's provider for it can't cancel a run, which would break
-  interruption and latency. An agent also brings its own memory and its own
+  minutes, and whether its run stops when Charivo's provider aborts the
+  request is up to the gateway, which would break interruption and latency. An agent also brings its own memory and its own
   idea of when to speak.
 - **The browser performs, the server decides.** The brain, TTS and rendering
   run in the browser, as in ikiru. Sessions, memory, threads, the
@@ -78,7 +78,8 @@ the machine on its own (analytics, CDN fetches).
   endpoint, model, context size) on the server. One setting covers all, so
   choosing a local model keeps every transcript on the machine. Local models
   are reached through an OpenAI-compatible endpoint (Ollama, LM Studio,
-  mlx-lm, llama.cpp). Charivo isn't ready for that yet; the gaps are in 4.6.
+  mlx-lm, llama.cpp), set with `OKAERI_LLM_BASE_URL` and `OKAERI_LLM_MODEL`
+  (`.env.example`). The OpenAI key is never sent to such an endpoint.
 - **Memory is swappable.** The app talks to memory only through the `Memory`
   interface (4.2). The MVP ships one implementation, ours; another, such as an
   open-source memory library, must be addable without touching the app and
@@ -124,9 +125,11 @@ Turns get ids and times from the app, not from Charivo. A user line is written
 by the chat route before the LLM is called. Her line is written when its
 turn settles: completed, or cancelled after playback began. A line cut after
 playback began counts as heard in full, because for a plain string line
-Charivo can't say how much was heard. A line whose playback never began
-(`heardText === ""`) or whose speech failed, even partway, is never written. Only acknowledged writes are durable: a line lost with a closing
-tab before the server has it is lost.
+Charivo can't say how much was heard. A line cancelled before playback began
+(`heardText === ""`) is never written. A line whose speech (TTS) failed is
+written, as Charivo keeps it in history: her caption already showed it.
+Only acknowledged writes are durable: a line lost with a closing tab before
+the server has it is lost.
 
 A session ends after N minutes without a user line, when the tab is left
 (the browser sends a `pagehide` beacon, and the server, still running, closes
@@ -282,21 +285,25 @@ conversation can bring it back if it is ingested into a new backend.
 
 ### 4.6 Charivo gaps, fixed first
 
+Status: the first three are fixed in `@charivo/core` 0.45 and
+`@charivo/llm` 0.18, which okaeri uses.
+
 - OpenAI provider: no `baseURL`, temperature 0 can't be sent
   (`temperature || 0.7`), a fixed 30-second timeout.
 - `RemoteLLMClient` in the browser: its own fixed 30-second timeout, so a slow
   local reply fails even when the server allows it.
 - `LLMProvider.generateResponse` takes no `AbortSignal`, so an interrupted
   reply keeps a local server busy.
-- A reply whose speech failed stays in the brain's history; only a cancelled
-  one with `heardText === ""` is rolled back.
+- Dropped: a reply whose speech failed stays in the brain's history, and that
+  is right. Her caption shows the line at `performance:start`, before TTS, so
+  it was read; and while TTS is down, rolling each one back would leave the
+  model none of her answers.
 - The Web Speech player, the fallback when local TTS is down, never sets
   `utterance.lang`, so a browser in another language may read Korean with the
   wrong voice. Not yet checked in a browser.
 
 Each fix is checked through the whole path: a local reply that takes more
-than 30 seconds arrives, an interrupt frees the server, and the request after
-a failed line doesn't contain it. Whether an aborted request frees the server
+than 30 seconds arrives, and an interrupt frees the server. Whether an aborted request frees the server
 also depends on the local server cancelling on disconnect; check it for the
 one used in development.
 

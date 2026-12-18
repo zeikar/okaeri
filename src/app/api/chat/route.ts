@@ -3,20 +3,22 @@ import type { LLMUsage } from "@charivo/core";
 import { createOpenAILLMProvider } from "@charivo/server/openai";
 import { refuseCaller } from "../caller-check";
 import { parseChatRequest } from "../chat-request";
-import { CHAT_OPENAI_MODEL, TOOL_CALLS_PER_ROUND } from "../chat-limits";
+import { TOOL_CALLS_PER_ROUND } from "../chat-limits";
+import { readLLMConfig, type LLMConfig } from "../llm-config";
 import { boundReply } from "../reply-budget";
 
-// A local OpenAI-compatible model needs `baseURL` in Charivo's provider first
-// (docs/plan.md 4.6); until then the route speaks to OpenAI only.
-function createProvider(apiKey: string) {
+function createProvider({ apiKey, baseURL, model, timeoutMs }: LLMConfig) {
   // The SDK reads OPENAI_LOG when its client is built, and at `debug` it
   // prints provider error bodies itself; the provider config has no log option.
   process.env.OPENAI_LOG = "off";
   return createOpenAILLMProvider({
     apiKey,
-    model: CHAT_OPENAI_MODEL,
-    // The model rejects `temperature` unless reasoning is off.
-    reasoningEffort: "none",
+    baseURL,
+    model,
+    timeoutMs,
+    // OpenAI's gpt-5 models reject `temperature` unless reasoning is off; a
+    // local server may not know the parameter, so it gets none.
+    ...(baseURL ? {} : { reasoningEffort: "none" as const }),
     onUsage: logUsage,
   });
 }
@@ -59,9 +61,9 @@ export async function POST(request: NextRequest) {
   }
 
   // Named in the log, since on a first run it is the likely cause.
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    console.error("OPENAI_API_KEY is not set (see .env.example)");
+  const llm = readLLMConfig();
+  if (!llm.ok) {
+    console.error(llm.error);
     return NextResponse.json(
       { error: "Failed to generate response" },
       { status: 500 },
@@ -69,10 +71,16 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const llmProvider = createProvider(apiKey);
+    const llmProvider = createProvider(llm.config);
 
     const { messages, tools } = parsed.value;
-    const result = await llmProvider.generateResponseWithTools(messages, tools);
+    // The request's signal aborts when the browser does (a line the user cut
+    // off), so the model stops working on a reply nobody will hear.
+    const result = await llmProvider.generateResponseWithTools(
+      messages,
+      tools,
+      { signal: request.signal },
+    );
 
     return NextResponse.json({
       success: true,
@@ -83,13 +91,22 @@ export async function POST(request: NextRequest) {
       toolCalls: result.toolCalls?.slice(0, TOOL_CALLS_PER_ROUND),
     });
   } catch (error) {
+    if (request.signal.aborted) {
+      return NextResponse.json({ error: "Request aborted" }, { status: 499 });
+    }
     // The error, its message and its cause carry the provider's text, which
-    // can echo a key, so only a fixed message and the numeric status are logged.
+    // can echo a key, so only its class name, a system error code from its
+    // causes and the numeric status are logged: enough to tell a timeout
+    // (CharivoTimeoutError) from a local server that isn't running
+    // (ECONNREFUSED, three causes down through the SDK).
     const status = upstreamStatus(error);
+    const kind = [errorName(error), systemErrorCode(error)]
+      .filter(Boolean)
+      .join(" ");
     console.error(
-      status === undefined
-        ? "LLM provider error"
-        : `LLM provider error (upstream status ${status})`,
+      `LLM provider error${kind ? ` ${kind}` : ""}${
+        status === undefined ? "" : ` (upstream status ${status})`
+      }`,
     );
 
     return NextResponse.json(
@@ -97,4 +114,21 @@ export async function POST(request: NextRequest) {
       { status: 500 },
     );
   }
+}
+
+/** An error's class name, when it is one: never free text. */
+function errorName(error: unknown): string | undefined {
+  if (!(error instanceof Error)) return undefined;
+  return /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : undefined;
+}
+
+/** The first errno-style code (ECONNREFUSED) in an error's causes. */
+function systemErrorCode(error: unknown): string | undefined {
+  let current: unknown = error;
+  for (let depth = 0; depth < 6 && current instanceof Error; depth++) {
+    const code = (current as { code?: unknown }).code;
+    if (typeof code === "string" && /^E[A-Z]{2,30}$/.test(code)) return code;
+    current = current.cause;
+  }
+  return undefined;
 }

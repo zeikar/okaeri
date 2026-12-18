@@ -13,8 +13,7 @@ local model so no conversation leaves it. Built on
 ## Status
 
 A walking skeleton: a placeholder character you can talk to by typing. She
-doesn't remember anything yet, and her lines come from OpenAI for now: a local
-model needs a Charivo change first. The plan is in [docs/plan.md](./docs/plan.md).
+doesn't remember anything yet. The plan is in [docs/plan.md](./docs/plan.md).
 
 ## Run
 
@@ -22,9 +21,13 @@ Needs Node 22.13+ and pnpm 11.
 
 ```sh
 pnpm install
-cp .env.example .env.local   # then set OPENAI_API_KEY
+cp .env.example .env.local   # then set OPENAI_API_KEY, or a local model
 pnpm dev                     # http://127.0.0.1:3003
 ```
+
+Her lines come from OpenAI, or from a local OpenAI-compatible server (Ollama,
+LM Studio, mlx-lm, llama.cpp) when `OKAERI_LLM_BASE_URL` and
+`OKAERI_LLM_MODEL` are set; `.env.example` lists the settings.
 
 Her voice is local [mlx-audio](https://github.com/Blaizzy/mlx-audio) when
 `pnpm tts` is running (Apple Silicon, needs `uv`), and the browser's Web Speech
