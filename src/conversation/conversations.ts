@@ -209,7 +209,9 @@ export class Conversations {
   /**
    * How many lines of this visit the browser's history holds that no summary
    * covers yet: those of its sessions whose memory step hasn't finished, her
-   * lines held for a session, and her replies not yet reported. The chat
+   * lines held for a session, and her replies not yet reported. A cue is
+   * never in that history (Charivo keeps a direction ephemeral; only her
+   * reply is stored), so it isn't counted. The chat
    * route sends only that many of the latest history lines (4.1: once a
    * session's memory step is done, it is the summary that carries it).
    */
@@ -246,6 +248,34 @@ export class Conversations {
         characterId,
       )
     );
+  }
+
+  /** When this visit started, by its entry; 0 before one is reported. */
+  get visitStart(): number {
+    return this.visitStartedAt;
+  }
+
+  /**
+   * The last line said this visit, by either of them: in the open session,
+   * held, or waiting to be reported. Null when there is none.
+   */
+  lastLineAt(): number | null {
+    const { userId, characterId } = this.scope;
+    const row = this.db
+      .prepare(
+        `SELECT MAX(at) AS at FROM (
+           SELECT t.at FROM turns t JOIN sessions s ON s.id = t.session_id
+           WHERE s.user_id = ? AND s.character_id = ? AND s.ended_at IS NULL
+           UNION ALL
+           SELECT at FROM held_lines WHERE user_id = ? AND character_id = ?
+           UNION ALL
+           SELECT at FROM pending_replies WHERE user_id = ? AND character_id = ?
+         )`,
+      )
+      .get(userId, characterId, userId, characterId, userId, characterId) as {
+      at: number | null;
+    };
+    return row.at;
   }
 
   /** Ends the open session if its last user line is `idleMs` old. */

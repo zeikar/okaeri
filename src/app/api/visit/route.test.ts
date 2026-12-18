@@ -6,6 +6,8 @@ const conversations = vi.hoisted(() => ({
 }));
 const speaking = vi.hoisted(() => ({
   enter: vi.fn(async (): Promise<string | null> => "greet"),
+  returned: vi.fn(async (): Promise<string | null> => "back"),
+  silence: vi.fn((): string | null => null),
 }));
 vi.mock("../../../server/app", () => ({
   getApp: () => ({ conversations, speaking }),
@@ -39,6 +41,19 @@ describe("POST /api/visit", () => {
     });
     expect((await post({ event: "leave" })).status).toBe(200);
     expect(conversations.left).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers a tab come back to and a silence with her cue", async () => {
+    expect(await (await post({ event: "return" })).json()).toEqual({
+      success: true,
+      cue: "back",
+    });
+    expect(await (await post({ event: "silence" })).json()).toEqual({
+      success: true,
+      cue: null,
+    });
+    expect(speaking.returned).toHaveBeenCalledTimes(1);
+    expect(speaking.silence).toHaveBeenCalledTimes(1);
   });
 
   it.each([{}, { event: "close" }, null])(

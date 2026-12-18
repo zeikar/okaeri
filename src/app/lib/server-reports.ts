@@ -34,11 +34,14 @@ export function reportSettled(inputId: string, result: BrainTurnResult): void {
 }
 
 /**
- * The entry: closes a session an earlier tab left open, and returns the cue
- * for her greeting, or null when she stays quiet (docs/plan.md 4.3).
+ * A moment she might speak first (docs/plan.md 4.3): the entry, which also
+ * closes a session an earlier tab left open; the tab visible again after a
+ * while; a silence. Returns her cue, or null when she stays quiet.
  */
-export async function reportEntry(): Promise<string | null> {
-  const response = await post("/api/visit", { event: "enter" });
+export async function reportMoment(
+  event: "enter" | "return" | "silence",
+): Promise<string | null> {
+  const response = await post("/api/visit", { event });
   const { cue } = (await response.json()) as { cue?: unknown };
   return typeof cue === "string" && cue !== "" ? cue : null;
 }

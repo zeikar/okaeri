@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { FIRST_MEETING_CUE, RETURN_CUE, RETURN_WITH_THREAD_CUE } from "./cues";
+import {
+  FIRST_MEETING_CUE,
+  RETURN_CUE,
+  RETURN_WITH_THREAD_CUE,
+  SILENCE_CUE,
+} from "./cues";
 import {
   decideEntry,
+  decideSilence,
   FRESH_THREAD_MS,
   JUST_HERE_MS,
+  MAX_UNANSWERED,
   pickThread,
+  SILENCE_MS,
   type EntryView,
+  type SilenceView,
 } from "./speak-policy";
 
 const NOW = 1_000_000_000;
@@ -17,6 +26,7 @@ const view = (over: Partial<EntryView> = {}): EntryView => ({
   speakFirst: true,
   lastSeenAt: NOW - 3 * DAY,
   lastEntryAt: null,
+  lastLineAt: null,
   threads: [],
   ...over,
 });
@@ -67,6 +77,48 @@ describe("decideEntry", () => {
     ).toMatchObject({
       kind: "greet",
     });
+  });
+});
+
+describe("decideEntry: a tab come back to", () => {
+  it("counts this visit's last line as contact", () => {
+    expect(decideEntry(view({ lastLineAt: NOW - 60_000 }))).toMatchObject({
+      kind: "quiet",
+      reason: "just-here",
+    });
+  });
+
+  it("isn't a first meeting once they have talked this visit", () => {
+    expect(
+      decideEntry(view({ lastSeenAt: null, lastLineAt: NOW - JUST_HERE_MS })),
+    ).toEqual({ kind: "greet", cue: RETURN_CUE, threadId: null });
+  });
+});
+
+describe("decideSilence", () => {
+  const silence = (over: Partial<SilenceView> = {}): SilenceView => ({
+    now: NOW,
+    speakFirst: true,
+    lastActivityAt: NOW - SILENCE_MS,
+    unanswered: 0,
+    closing: false,
+    ...over,
+  });
+
+  it("makes one remark after the silence", () => {
+    expect(decideSilence(silence())).toEqual({
+      kind: "remark",
+      cue: SILENCE_CUE,
+    });
+  });
+
+  it.each<[Partial<SilenceView>, string]>([
+    [{ speakFirst: false }, "off"],
+    [{ lastActivityAt: NOW - SILENCE_MS + 1 }, "too-soon"],
+    [{ unanswered: MAX_UNANSWERED }, "unanswered"],
+    [{ closing: true }, "closing"],
+  ])("stays quiet for %j", (over, reason) => {
+    expect(decideSilence(silence(over))).toEqual({ kind: "quiet", reason });
   });
 });
 

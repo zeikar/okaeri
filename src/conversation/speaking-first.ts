@@ -1,5 +1,6 @@
 /**
- * Speaking first at entry (docs/plan.md 4.3). Server-only.
+ * Speaking first (docs/plan.md 4.3): at entry, when a tab comes back after
+ * a while, and after a silence. Server-only.
  *
  * The entry asks the policy; when it says speak, a close still running is
  * given a bounded wait (its summary and threads may change what she says),
@@ -19,6 +20,7 @@ import type { Conversations, Timers } from "./conversations";
 import type { SessionCloser } from "./session-closer";
 import {
   decideEntry,
+  decideSilence,
   type EntryDecision,
   type PolicyThread,
 } from "./speak-policy";
@@ -36,7 +38,12 @@ export type SpeakingFirstOptions = {
   closeWaitMs: number;
 };
 
-type Cue = { text: string; threadId: string | null };
+type Cue = {
+  text: string;
+  threadId: string | null;
+  /** An entry or return greeting, which notes the entry when asked for. */
+  greeting: boolean;
+};
 
 export class SpeakingFirst {
   private readonly options: SpeakingFirstOptions;
@@ -46,6 +53,10 @@ export class SpeakingFirst {
   private readonly raising = new Map<string, string>();
   /** Threads raised in her held lines: closed once a session takes them in. */
   private heldThreads: string[] = [];
+  /** Her cued lines since the user's last line (K in 4.3). */
+  private unanswered = 0;
+  /** When her last cue was asked for: it counts as activity for the silence. */
+  private lastCueAt = -Infinity;
 
   constructor(options: SpeakingFirstOptions) {
     this.options = options;
@@ -56,20 +67,68 @@ export class SpeakingFirst {
    * the cue for her greeting, or null for none.
    */
   async enter(): Promise<string | null> {
-    const { conversations, closer } = this.options;
+    const { conversations } = this.options;
     conversations.entered();
     this.given = undefined;
     this.raising.clear();
     this.heldThreads = [];
+    this.unanswered = 0;
+    this.lastCueAt = -Infinity;
+    return this.greet(null);
+  }
+
+  /**
+   * The tab came back after RETURN_AFTER_MS hidden: decided like an entry,
+   * with this visit's last line counting as contact. The visit goes on: its
+   * held lines and the threads raised in them stay.
+   */
+  async returned(): Promise<string | null> {
+    const { conversations } = this.options;
+    conversations.closeIfIdle();
+    return this.greet(conversations.lastLineAt());
+  }
+
+  /**
+   * The browser saw the app open, visible and silent for SILENCE_MS. Returns
+   * the cue for one remark, or null. A quiet tick is when closes stopped at
+   * entry, or failed, are retried: the model is free.
+   */
+  silence(): string | null {
+    const { conversations, closer, now, speakFirst } = this.options;
+    conversations.closeIfIdle();
+    const decision = decideSilence({
+      now: now(),
+      speakFirst: speakFirst(),
+      lastActivityAt: Math.max(
+        conversations.lastLineAt() ?? -Infinity,
+        conversations.visitStart,
+        this.lastCueAt,
+      ),
+      unanswered: this.unanswered,
+      closing: closer.busy,
+    });
+    if (decision.kind === "quiet") {
+      void closer.retryPending();
+      return null;
+    }
+    this.given = { text: decision.cue, threadId: null, greeting: false };
+    return decision.cue;
+  }
+
+  private async greet(lastLineAt: number | null): Promise<string | null> {
+    const { closer } = this.options;
     // Closes that failed before, or never ran because the server stopped.
     void closer.retryPending();
-
-    if (this.decide().kind === "quiet") return null;
+    if (this.decide(lastLineAt).kind === "quiet") return null;
     if (closer.busy) await this.waitForCloses();
     // Decided again: a close that finished may have opened or resolved threads.
-    const decision = this.decide();
+    const decision = this.decide(lastLineAt);
     if (decision.kind === "quiet") return null;
-    this.given = { text: decision.cue, threadId: decision.threadId };
+    this.given = {
+      text: decision.cue,
+      threadId: decision.threadId,
+      greeting: true,
+    };
     return decision.cue;
   }
 
@@ -86,7 +145,9 @@ export class SpeakingFirst {
     const given = this.given;
     if (!given || !content.endsWith(given.text)) return null;
     this.given = undefined;
-    this.markEntry();
+    this.unanswered += 1;
+    this.lastCueAt = this.options.now();
+    if (given.greeting) this.markEntry();
     if (given.threadId === null) return null;
     this.raising.set(inputId, given.threadId);
     return given.threadId;
@@ -110,8 +171,12 @@ export class SpeakingFirst {
     else if (kept === "held") this.heldThreads.push(threadId);
   }
 
-  /** A user line was written: held lines it took into a session count now. */
+  /**
+   * A user line was written: her lines are answered, and the held ones it
+   * took into a session count now.
+   */
   userSpoke(): void {
+    this.unanswered = 0;
     if (this.heldThreads.length === 0) return;
     const threads = this.heldThreads;
     this.heldThreads = [];
@@ -129,7 +194,7 @@ export class SpeakingFirst {
     }
   }
 
-  private decide(): EntryDecision {
+  private decide(lastLineAt: number | null): EntryDecision {
     const { db, scope, now, speakFirst } = this.options;
     const at = now();
     const relationship = db
@@ -155,13 +220,18 @@ export class SpeakingFirst {
       eventDate: string | null;
       openedAt: number;
     }[];
-    const threads: PolicyThread[] = rows;
+    // One raised in a greeting nobody has answered yet is still open, and
+    // isn't asked about twice.
+    const threads: PolicyThread[] = rows.filter(
+      (row) => !this.heldThreads.includes(row.id),
+    );
     return decideEntry({
       now: at,
       today: localDay(at),
       speakFirst: speakFirst(),
       lastSeenAt: relationship?.last_seen_at ?? null,
       lastEntryAt: relationship?.last_entry_at ?? null,
+      lastLineAt,
       threads,
     });
   }

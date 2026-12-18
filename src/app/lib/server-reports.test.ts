@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   heardLine,
-  reportEntry,
+  reportMoment,
   reportLeaving,
   reportSettled,
 } from "./server-reports";
@@ -92,18 +92,18 @@ describe("reports", () => {
       "fetch",
       vi.fn(async () => new Response("{}", { status: 500 })),
     );
-    await expect(reportEntry()).rejects.toThrow("answered 500");
+    await expect(reportMoment("enter")).rejects.toThrow("answered 500");
   });
 
   it.each([
     ['{"success": true, "cue": "greet"}', "greet"],
     ['{"success": true, "cue": null}', null],
     ['{"success": true}', null],
-  ])("reads the entry's cue from %s", async (body, cue) => {
+  ])("reads her cue from %s", async (body, cue) => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(body, { status: 200 })),
     );
-    expect(await reportEntry()).toBe(cue);
+    expect(await reportMoment("silence")).toBe(cue);
   });
 });

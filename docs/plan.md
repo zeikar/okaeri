@@ -70,7 +70,8 @@ the machine on its own (analytics, CDN fetches).
   been, the thread to bring up now) goes instead in a system message just
   before the input, so the prompt's start stays the same from line to line
   and a provider's prompt cache, or a local server's reused KV cache, covers
-  it. The route also trims history to the context size. The
+  it. A local model's chat template must therefore accept a system message
+  after the first, as Charivo's directions already need. The route also trims history to the context size. The
   browser posts through Charivo's remote client, which sends the input each
   request answers (`input: { id, type }`, `@charivo/llm` 0.19), so the route
   can tell a user line from a cue, and the browser reports how that turn
@@ -194,8 +195,9 @@ from the history the browser keeps; the prompt has its summary instead.
 Until then they are sent, so she doesn't forget the conversation while it is
 being summarized. The route counts the lines this visit still needs (every
 line from its earliest session not yet summarized on, her held lines, her
-replies not yet reported) and sends only that many of the latest, since the
-browser's history holds them in that order; then it drops the oldest to fit
+replies not yet reported; a cue is never in it, only her reply) and sends
+only that many of the latest,
+since the browser's history holds them in that order; then it drops the oldest to fit
 the context size, after her context and a reply's room. Her context is capped
 per part, and each item at half its part, so a big hosted context doesn't
 carry thousands of tokens of memory on every line and one long item doesn't
@@ -300,8 +302,8 @@ greeting), leaves it for a retry and decides with what it has.
 
 When the policy says speak, it picks at most one thread. The cue goes to the
 brain as a `direction` with fixed text; the thread's text, which came from the
-user, goes in her context's list of what she remembers (framed as
-information, not instructions), never into the cue. The
+user, goes under "Bring up now" in the system message just before the cue
+(framed as information, not instructions), never into the cue. The
 server remembers which thread the cue was for and closes it when her line for
 that cue is written. Telling her to raise the thread first is part of the
 persona. A cue is dropped if the user has spoken since the policy decided, or
@@ -317,11 +319,22 @@ have happened yet, nor is one just talked about: mentioned less than three
 hours ago, counted from its session's end, not from a late close. Those stay
 in her context as open threads, so she can still wish the user luck. The cue tells her to ask about the thread under "Bring up
 now", or just to welcome the user back when her context has none (it was
-deleted meanwhile, or didn't fit). The time of day and the time passed reach
+deleted or closed meanwhile). The time of day and the time passed reach
 her through her context (3), not the policy. The wait for a running close is ten seconds,
 and only when she is going to speak; the visit route answers the entry with
 the cue, and the browser drops it if the user typed meanwhile. Until the
 memory screen has a toggle, the setting is `OKAERI_SPEAK_FIRST=off`.
+
+G is 30 minutes, M 10 and K 2. A tab come back to is decided like an entry,
+with the visit's last line counting as contact; the visit goes on, so its
+held lines stay. The browser sends a silence tick after M minutes visible
+and idle; the server checks the interval itself, from the visit's last line
+or cue, and counts her cued lines (the greeting too) since the user's last
+line against K. She stays quiet while a close is running. A quiet tick is
+when closes stopped at entry, or failed, are retried, since the model is
+free then. A return doesn't raise again a thread her unanswered greeting
+already raised. The browser also drops a cue that arrives while the tab is
+hidden, including the entry's: nothing is said to an empty room.
 
 ### 4.4 Interruption
 

@@ -210,6 +210,20 @@ describe("buildContext: speaking first", () => {
     expect(a.situation).not.toBe(b.situation);
   });
 
+  it("lists what she remembers oldest first, whatever its score", async () => {
+    const fixed = {
+      recall: async () => [
+        { id: "b", text: "newer", createdAt: 2 },
+        { id: "a", text: "older", createdAt: 1 },
+      ],
+    } as unknown as InMemoryMemory;
+    const { text } = await buildContext(
+      { db, scope: SCOPE, memory: fixed, now: NOW },
+      BUDGETS,
+    );
+    expect(text.indexOf("older")).toBeLessThan(text.indexOf("newer"));
+  });
+
   it("names the thread to raise in the situation, leaving the stable list as it was", async () => {
     const thread = db.prepare(
       `INSERT INTO threads (id, user_id, character_id, text, event_date, expires_at, created_at)

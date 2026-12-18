@@ -13,3 +13,7 @@ export const RETURN_CUE =
 /** The user has come back, and one thing they mentioned is worth asking about. */
 export const RETURN_WITH_THREAD_CUE =
   'The user has just come back. Say おかえり, then, in one short line in the language you usually speak, ask about the thing under "Bring up now"; if nothing is there, just welcome them back.';
+
+/** The user has been quiet a while with the app open. */
+export const SILENCE_CUE =
+  "The user has been quiet for a while with you open. Say one short, light thing in the language you usually speak: a small thought, or something from what you remember if it fits. Don't press them to answer.";

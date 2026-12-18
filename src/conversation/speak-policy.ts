@@ -3,7 +3,12 @@
  * caller reads the state, passes it in, and acts on the decision. Rules
  * decide; the LLM is called only once they say speak.
  */
-import { FIRST_MEETING_CUE, RETURN_CUE, RETURN_WITH_THREAD_CUE } from "./cues";
+import {
+  FIRST_MEETING_CUE,
+  RETURN_CUE,
+  RETURN_WITH_THREAD_CUE,
+  SILENCE_CUE,
+} from "./cues";
 
 export type PolicyThread = {
   id: string;
@@ -22,6 +27,11 @@ export type EntryView = {
   lastSeenAt: number | null;
   /** When she last greeted at entry; null if she never has. */
   lastEntryAt: number | null;
+  /**
+   * The last line this visit (a tab come back to): it counts as contact too.
+   * Null at entry, which closes what came before.
+   */
+  lastLineAt: number | null;
   /** Open, unexpired threads. */
   threads: PolicyThread[];
 };
@@ -38,7 +48,11 @@ export const JUST_HERE_MS = 10 * 60_000;
 
 export function decideEntry(view: EntryView): EntryDecision {
   if (!view.speakFirst) return { kind: "quiet", reason: "off" };
-  if (view.lastSeenAt === null && view.lastEntryAt === null) {
+  if (
+    view.lastSeenAt === null &&
+    view.lastEntryAt === null &&
+    view.lastLineAt === null
+  ) {
     return { kind: "greet", cue: FIRST_MEETING_CUE, threadId: null };
   }
   // A greeting nobody answered counts too, so it isn't repeated with the
@@ -46,6 +60,7 @@ export function decideEntry(view: EntryView): EntryDecision {
   const lastContact = Math.max(
     view.lastSeenAt ?? -Infinity,
     view.lastEntryAt ?? -Infinity,
+    view.lastLineAt ?? -Infinity,
   );
   if (view.now - lastContact < JUST_HERE_MS) {
     return { kind: "quiet", reason: "just-here" };
@@ -82,4 +97,38 @@ export function pickThread(
   return settled
     .filter((t) => t.eventDate === null)
     .sort((a, b) => b.openedAt - a.openedAt)[0];
+}
+
+/** A tab hidden at least this long greets like an entry when it comes back (G). */
+export const RETURN_AFTER_MS = 30 * 60_000;
+/** Open, visible and silent this long, she may say something (M, under N). */
+export const SILENCE_MS = 10 * 60_000;
+/** Her lines nobody answered in a row, after which she stays quiet (K). */
+export const MAX_UNANSWERED = 2;
+
+export type SilenceView = {
+  now: number;
+  speakFirst: boolean;
+  /** The last line either of them said this visit, or the visit's start. */
+  lastActivityAt: number;
+  /** Her lines since the user's last one: greetings and remarks. */
+  unanswered: number;
+  /** A close is running: on a local server her remark would wait behind it. */
+  closing: boolean;
+};
+
+export type SilenceDecision =
+  | { kind: "quiet"; reason: "off" | "too-soon" | "unanswered" | "closing" }
+  | { kind: "remark"; cue: string };
+
+export function decideSilence(view: SilenceView): SilenceDecision {
+  if (!view.speakFirst) return { kind: "quiet", reason: "off" };
+  if (view.now - view.lastActivityAt < SILENCE_MS) {
+    return { kind: "quiet", reason: "too-soon" };
+  }
+  if (view.unanswered >= MAX_UNANSWERED) {
+    return { kind: "quiet", reason: "unanswered" };
+  }
+  if (view.closing) return { kind: "quiet", reason: "closing" };
+  return { kind: "remark", cue: SILENCE_CUE };
 }

@@ -304,7 +304,8 @@ describe("Conversations: the lines the browser still needs to send", () => {
     talk.entered();
     talk.replyProduced({ id: "d1", type: "direction" }, "hi there");
     talk.settled("d1", true);
-    expect(talk.liveLineCount()).toBe(1); // the held greeting
+    // The held greeting; its cue is never in the browser's history.
+    expect(talk.liveLineCount()).toBe(1);
 
     talk.userLine("u1", "hi");
     talk.replyProduced({ id: "u1", type: "user" }, "hey");
@@ -316,6 +317,19 @@ describe("Conversations: the lines the browser still needs to send", () => {
     expect(talk.liveLineCount()).toBe(3); // closed, its memory step not done
     db.prepare("UPDATE sessions SET memory_done_at = 1").run();
     expect(talk.liveLineCount()).toBe(0);
+  });
+
+  it("counts a remark in the middle of the visit as her line, not its cue", () => {
+    const talk = make();
+    talk.entered();
+    talk.userLine("u1", "hi");
+    talk.replyProduced({ id: "u1", type: "user" }, "hey");
+    talk.settled("u1", true);
+    talk.replyProduced({ id: "d1", type: "direction" }, "still there?");
+    talk.settled("d1", true);
+    talk.userLine("u2", "yes");
+    // Browser: u1, hey, still there?, u2.
+    expect(talk.liveLineCount()).toBe(4);
   });
 
   it("doesn't count an earlier visit's unfinished session", () => {

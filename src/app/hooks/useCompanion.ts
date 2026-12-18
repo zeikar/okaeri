@@ -20,9 +20,10 @@ import { createTTSManager } from "@charivo/tts";
 
 import { CHARACTER, MODEL_PATH } from "../../character";
 import { CLIENT_LLM_TIMEOUT_MS, MAX_HISTORY_TURNS } from "../api/chat-limits";
+import { RETURN_AFTER_MS, SILENCE_MS } from "../../conversation/speak-policy";
 import {
-  reportEntry,
   reportLeaving,
+  reportMoment,
   reportSettled,
 } from "../lib/server-reports";
 import { loadTTSPlayer } from "../lib/tts-player";
@@ -58,6 +59,9 @@ export function useCompanion({
   const [waiting, setWaiting] = useState(false);
   const [caption, setCaption] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [visible, setVisible] = useState(true);
+  // Bumped after a silence tick, so the next one is armed.
+  const [silenceTicks, setSilenceTicks] = useState(0);
 
   const stageRef = useRef<Stage | null>(null);
   // Read synchronously, so a double click cannot enter twice.
@@ -224,6 +228,37 @@ export function useCompanion({
     });
   }, []);
 
+  /**
+   * Asks the server whether she speaks at this moment, and hands her cue to
+   * the brain. Dropped if the user spoke meanwhile, so it never talks over
+   * their line or cuts her reply to it.
+   */
+  const speakIfCued = useCallback(
+    async (event: "enter" | "return" | "silence") => {
+      const stage = stageRef.current;
+      if (!stage) return;
+      const turnBefore = latestTurnRef.current;
+      let cue: string | null = null;
+      try {
+        cue = await reportMoment(event);
+      } catch (reportError) {
+        console.error(`Failed to report the ${event}:`, reportError);
+      }
+      // The user spoke meanwhile, or the tab was hidden: no talking over
+      // their line, and nothing said to an empty room.
+      if (
+        cue === null ||
+        stageRef.current !== stage ||
+        latestTurnRef.current !== turnBefore ||
+        document.hidden
+      ) {
+        return;
+      }
+      submit({ kind: "direction", text: cue });
+    },
+    [submit],
+  );
+
   const enter = useCallback(async () => {
     const stage = stageRef.current;
     if (!stage || enteringRef.current) return;
@@ -244,23 +279,43 @@ export function useCompanion({
     // The server closes what an earlier tab left open and decides whether
     // she speaks first, which can wait on a close still running; she shows
     // as idle meanwhile. Without an answer she stays quiet and still talks.
-    const turnBefore = latestTurnRef.current;
-    let cue: string | null = null;
-    try {
-      cue = await reportEntry();
-    } catch (reportError) {
-      console.error("Failed to report the entry:", reportError);
-    }
-    // The user spoke first: her greeting would talk over their line.
-    if (
-      cue === null ||
-      stageRef.current !== stage ||
-      latestTurnRef.current !== turnBefore
-    ) {
-      return;
-    }
-    submit({ kind: "direction", text: cue });
-  }, [submit]);
+    await speakIfCued("enter");
+  }, [speakIfCued]);
+
+  // A tab hidden a while greets like an entry when it comes back; a hidden
+  // one makes no silence remarks.
+  useEffect(() => {
+    if (!entered) return;
+    setVisible(!document.hidden);
+    let hiddenAt: number | null = document.hidden ? Date.now() : null;
+    const onVisibility = () => {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        setVisible(false);
+        return;
+      }
+      setVisible(true);
+      if (hiddenAt !== null && Date.now() - hiddenAt >= RETURN_AFTER_MS) {
+        void speakIfCued("return");
+      }
+      hiddenAt = null;
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [entered, speakIfCued]);
+
+  const idle = ready && entered && visible && !waiting && !audioActive;
+
+  // Open, visible and quiet for SILENCE_MS: the server decides whether she
+  // says something (its interval and the unanswered cap). Any line, or her
+  // speaking, rearms it.
+  useEffect(() => {
+    if (!idle) return;
+    const timer = setTimeout(() => {
+      void speakIfCued("silence").finally(() => setSilenceTicks((n) => n + 1));
+    }, SILENCE_MS);
+    return () => clearTimeout(timer);
+  }, [idle, silenceTicks, speakIfCued]);
 
   // Leaving the page (closing the tab, reloading) ends the session now
   // rather than N minutes later.

@@ -74,10 +74,11 @@ export async function buildContext(
   const raiseThreadId = deps.raiseThreadId ?? null;
   const sections: string[] = [];
 
-  const notes = await memory.recall(scope, {
-    now,
-    budgetTokens: budgets.recallTokens,
-  });
+  // Shown oldest first, not in score order: recency scores all shrink as
+  // time passes, so their order would drift and change the prompt's start.
+  const notes = (
+    await memory.recall(scope, { now, budgetTokens: budgets.recallTokens })
+  ).sort((a, b) => a.createdAt - b.createdAt);
   const summaries = within(
     db
       .prepare(
