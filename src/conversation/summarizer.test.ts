@@ -319,3 +319,18 @@ describe("summarizeSession", () => {
     });
   });
 });
+
+describe("parseFinalReply: quotes a model didn't escape", () => {
+  it("reads a summary that quotes the user", () => {
+    expect(
+      parseFinalReply(
+        '{"summary": "wants to be called "boss" now", "newThreads": [{"text": "the "big" interview"}]}',
+        new Map(),
+      ),
+    ).toEqual({
+      summary: 'wants to be called "boss" now',
+      opened: [{ text: 'the "big" interview', eventDate: null }],
+      resolved: [],
+    });
+  });
+});

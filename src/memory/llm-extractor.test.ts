@@ -270,3 +270,20 @@ describe("createLLMExtractor", () => {
     );
   });
 });
+
+describe("parseExtractorReply: quotes a model didn't escape", () => {
+  it("reads an item whose text quotes the user's words", () => {
+    expect(
+      parseExtractorReply(
+        '{"items": [{"action": "add", "text": "wants to be called "boss" from now on", "importance": 0.6, "sourceTurnId": "t1"}]}',
+      ),
+    ).toEqual([
+      {
+        action: "add",
+        text: 'wants to be called "boss" from now on',
+        importance: 0.6,
+        sourceTurnId: "t1",
+      },
+    ]);
+  });
+});
