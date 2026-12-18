@@ -5,8 +5,11 @@ const conversations = vi.hoisted(() => ({
   entered: vi.fn(),
   left: vi.fn(),
 }));
+const closer = vi.hoisted(() => ({
+  retryPending: vi.fn(async () => {}),
+}));
 vi.mock("../../../server/app", () => ({
-  getApp: () => ({ conversations }),
+  getApp: () => ({ conversations, closer }),
 }));
 
 import { POST } from "./route";
@@ -29,6 +32,7 @@ describe("POST /api/visit", () => {
   it("handles entry and leaving", async () => {
     expect((await post({ event: "enter" })).status).toBe(200);
     expect(conversations.entered).toHaveBeenCalledTimes(1);
+    expect(closer.retryPending).toHaveBeenCalledTimes(1);
     expect((await post({ event: "leave" })).status).toBe(200);
     expect(conversations.left).toHaveBeenCalledTimes(1);
   });

@@ -1,43 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import type { LLMUsage } from "@charivo/core";
-import { createOpenAILLMProvider } from "@charivo/server/openai";
 import { refuseCaller } from "../caller-check";
 import { parseChatRequest } from "../chat-request";
 import { TOOL_CALLS_PER_ROUND } from "../chat-limits";
-import { readLLMConfig, type LLMConfig } from "../llm-config";
+import { readLLMConfig } from "../llm-config";
 import { boundReply } from "../reply-budget";
 import { getApp } from "../../../server/app";
 import { errorKind } from "../../../server/error-kind";
-
-function createProvider({ apiKey, baseURL, model, timeoutMs }: LLMConfig) {
-  // The SDK reads OPENAI_LOG when its client is built, and at `debug` it
-  // prints provider error bodies itself; the provider config has no log option.
-  process.env.OPENAI_LOG = "off";
-  return createOpenAILLMProvider({
-    apiKey,
-    baseURL,
-    model,
-    timeoutMs,
-    // OpenAI's gpt-5 models reject `temperature` unless reasoning is off; a
-    // local server may not know the parameter, so it gets none.
-    ...(baseURL ? {} : { reasoningEffort: "none" as const }),
-    onUsage: logUsage,
-  });
-}
-
-// Since this module was loaded, so a dev-server reload of it starts over.
-let totalTokens = 0;
-
-function logUsage(usage: LLMUsage): void {
-  const { model, inputTokens, outputTokens, cachedInputTokens } = usage;
-  const tokens = inputTokens + outputTokens;
-  totalTokens += tokens;
-  const cached =
-    cachedInputTokens === undefined ? "" : ` (${cachedInputTokens} cached)`;
-  console.log(
-    `LLM usage: ${model} ${inputTokens} in${cached} + ${outputTokens} out = ${tokens} tokens (${totalTokens} in total)`,
-  );
-}
+import { createProvider } from "../../../server/llm";
 
 /** The upstream HTTP status, if the error's cause carries one. */
 function upstreamStatus(error: unknown): number | undefined {

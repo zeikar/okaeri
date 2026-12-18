@@ -28,6 +28,9 @@ const ADDED_BY_HAND_IMPORTANCE = 0.7;
  */
 const TURN_OVERHEAD_TOKENS = 30;
 
+/** What a known note costs in the extractor's prompt beyond its text. */
+const NOTE_OVERHEAD_TOKENS = 15;
+
 /**
  * Another pass, on another connection, ingested some of this chunk's turns
  * while this one waited on the model. Nothing was written; retry.
@@ -49,8 +52,10 @@ export type SqliteMemoryOptions = {
   chunkTokens?: number;
   /** The most known facts one extractor call sees, in estimated tokens. */
   factTokens?: number;
-  /** How many earlier turns a chunk gets as context. */
+  /** How many earlier turns a chunk gets as context, at most. */
   contextTurns?: number;
+  /** The most the context turns may take, in estimated tokens with overhead. */
+  contextTokens?: number;
 };
 
 type FactRow = {
@@ -68,6 +73,7 @@ export class SqliteMemory implements Memory {
   private readonly chunkTokens: number;
   private readonly factTokens: number;
   private readonly contextTurns: number;
+  private readonly contextTokens: number;
   /** Settles when a session's passes so far are all done; never rejects. */
   private readonly running = new Map<string, Promise<void>>();
 
@@ -79,6 +85,7 @@ export class SqliteMemory implements Memory {
     this.chunkTokens = options.chunkTokens ?? 2_000;
     this.factTokens = options.factTokens ?? 1_000;
     this.contextTurns = options.contextTurns ?? 4;
+    this.contextTokens = options.contextTokens ?? 500;
     // A deleted memory's text is overwritten, not left in free pages of the
     // file (docs/plan.md 4.2: no hidden text stays behind).
     this.db.exec("PRAGMA secure_delete = ON");
@@ -213,10 +220,11 @@ export class SqliteMemory implements Memory {
       const first = turns.indexOf(chunk[0]!);
       const input: ExtractionInput = {
         turns: chunk,
-        context: turns.slice(Math.max(0, first - this.contextTurns), first),
+        context: this.contextBefore(turns, first),
         facts: selectWithinBudget(this.facts(scope), {
           now: this.now(),
           budgetTokens: this.factTokens,
+          overheadTokens: NOTE_OVERHEAD_TOKENS,
         }).map(({ id, text, createdAt }) => ({ id, text, createdAt })),
       };
       candidates = checkCandidates(
@@ -326,6 +334,19 @@ export class SqliteMemory implements Memory {
         fact.turnId,
         fact.createdAt,
       );
+  }
+
+  /** The turns just before `first`, nearest first, within the context budget. */
+  private contextBefore(turns: Turn[], first: number): Turn[] {
+    const context: Turn[] = [];
+    let used = 0;
+    for (let i = first - 1; i >= 0 && context.length < this.contextTurns; i--) {
+      const tokens = estimateTokens(turns[i]!.text) + TURN_OVERHEAD_TOKENS;
+      if (used + tokens > this.contextTokens) break;
+      context.unshift(turns[i]!);
+      used += tokens;
+    }
+    return context;
   }
 
   /** True when a row was there to delete. */

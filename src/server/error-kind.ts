@@ -23,3 +23,21 @@ function systemErrorCode(error: unknown): string | undefined {
   }
   return undefined;
 }
+
+/** System errors that mean the model's server isn't there, not that it failed. */
+const UNREACHABLE_CODES = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+]);
+
+/**
+ * The model could not be reached: a wrong config, or its server is down. A
+ * close that meets it hasn't failed on its own content.
+ */
+export function isUnreachable(error: unknown): boolean {
+  if (error instanceof Error && error.name === "LLMConfigError") return true;
+  const code = systemErrorCode(error);
+  return code !== undefined && UNREACHABLE_CODES.has(code);
+}

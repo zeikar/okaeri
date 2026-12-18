@@ -80,7 +80,9 @@ the machine on its own (analytics, CDN fetches).
   choosing a local model keeps every transcript on the machine. Local models
   are reached through an OpenAI-compatible endpoint (Ollama, LM Studio,
   mlx-lm, llama.cpp), set with `OKAERI_LLM_BASE_URL` and `OKAERI_LLM_MODEL`
-  (`.env.example`). The OpenAI key is never sent to such an endpoint.
+  (`.env.example`), and its context size with `OKAERI_LLM_CONTEXT_TOKENS`
+  (4096 by default for a local server, which must be set to at least that). The OpenAI key is never sent to such
+  an endpoint.
 - **Memory is swappable.** The app talks to memory only through the `Memory`
   interface (4.2). The MVP ships one implementation, ours; another, such as an
   open-source memory library, must be addable without touching the app and
@@ -152,18 +154,24 @@ Closing runs in two steps:
      next time. The call gets the threads opened before this session and
      returns which of them it resolved, so a thread is not opened twice.
 
-   The reply is validated (known thread ids, dates that parse); a malformed
-   one counts as a failure. One transaction writes the summary and threads and
-   marks the step done.
+   The reply is validated: one without a usable summary, or whose lists
+   aren't lists, counts as a failure. Small models copy example values and
+   invent ids, so a thread id it wasn't shown is dropped and a date that
+   doesn't parse is taken as none. One transaction writes the summary and
+   threads and marks the step done.
 
    Step 2 is not one transaction: each ingested chunk stays committed, and a
    retry picks up from the chunks not yet in the ledger.
 
 Inputs are cut to fit the configured context size: a long session is ingested
-in chunks, and its summary is built from per-chunk summaries. A failed
-summary call writes nothing. A failed step 2 is retried at the next entry and,
+in chunks, and its summary is built from per-chunk summaries. A thread with a
+date expires three days after it, one without after two weeks. A failed
+summary call writes nothing. Step 2 runs for one session at a time, the
+earliest ended first, so a session sees the threads the ones before it
+opened. A failed step 2 is retried at the next entry and,
 while the app is open, on the next silence tick; after three failures, counted
-in SQLite, the session is marked stuck and the memory screen shows it with a
+in SQLite (a model that can't be reached, because its settings are missing or its
+server is down, doesn't count), the session is marked stuck and the memory screen shows it with a
 retry button. Deleting a session's conversation stops its step 2: it is no
 longer retried, a run in progress is aborted and its unfinished results are
 discarded. Memory items it already wrote stay, as in 4.5.

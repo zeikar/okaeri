@@ -9,9 +9,19 @@
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 
+import {
+  readLLMConfig,
+  DEFAULT_LOCAL_CONTEXT_TOKENS,
+} from "../app/api/llm-config";
 import { CHARACTER } from "../character";
+import { closeBudgets } from "../conversation/budgets";
 import { Conversations, type Timers } from "../conversation/conversations";
+import { SessionCloser } from "../conversation/session-closer";
 import { openDatabase } from "../db/sqlite";
+import { createLLMExtractor } from "../memory/llm-extractor";
+import { SqliteMemory } from "../memory/sqlite-memory";
+import type { Memory } from "../memory/types";
+import { closingLLM } from "./llm";
 
 /** The database file, in the gitignored `.data/` folder. */
 const DATABASE_PATH = join(process.cwd(), ".data", "okaeri.db");
@@ -24,7 +34,9 @@ const SCOPE = { userId: "local", characterId: CHARACTER.id };
 
 export type App = {
   db: DatabaseSync;
+  memory: Memory;
   conversations: Conversations;
+  closer: SessionCloser;
 };
 
 const realTimers: Timers = {
@@ -49,12 +61,39 @@ export function getApp(): App {
 
 function createApp(): App {
   const db = openDatabase(DATABASE_PATH);
+  // A config that is wrong now fails each close call, which waits for it to
+  // be fixed; until then the budgets assume a small local model. They are
+  // read once: a changed context size applies after a restart.
+  const llmConfig = readLLMConfig();
+  const budgets = closeBudgets(
+    llmConfig.ok
+      ? llmConfig.config.contextTokens
+      : DEFAULT_LOCAL_CONTEXT_TOKENS,
+  );
+  const memory = new SqliteMemory({
+    db,
+    extractor: createLLMExtractor(closingLLM),
+    chunkTokens: budgets.chunkTokens,
+    factTokens: budgets.factTokens,
+    contextTokens: budgets.contextTokens,
+  });
+  const closer = new SessionCloser({
+    db,
+    scope: SCOPE,
+    memory,
+    llm: closingLLM,
+    now: Date.now,
+    partTokens: budgets.partTokens,
+    threadTokens: budgets.threadTokens,
+  });
   const conversations = new Conversations({
     db,
     scope: SCOPE,
     now: Date.now,
     timers: realTimers,
     idleMs: SESSION_IDLE_MS,
+    // Step 2 runs on after the request or timer that closed the session.
+    onClosed: (sessionId) => void closer.close(sessionId),
   });
-  return { db, conversations };
+  return { db, memory, conversations, closer };
 }

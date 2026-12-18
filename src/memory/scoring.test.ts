@@ -61,4 +61,16 @@ describe("selectWithinBudget", () => {
       selectWithinBudget([fact("a")], { now: NOW, budgetTokens: 0 }),
     ).toEqual([]);
   });
+
+  it("counts each fact's overhead where it is shown", () => {
+    const facts = [fact("a"), fact("b")];
+    const text = estimateTokens(facts[0]!.text);
+    expect(
+      selectWithinBudget(facts, {
+        now: NOW,
+        budgetTokens: 2 * text + 10,
+        overheadTokens: 10,
+      }),
+    ).toHaveLength(1);
+  });
 });

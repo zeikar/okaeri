@@ -34,7 +34,12 @@ export function scoreFact(fact: ScoredFact, now: number): number {
  */
 export function selectWithinBudget<T extends ScoredFact>(
   facts: T[],
-  opts: { now: number; budgetTokens: number },
+  opts: {
+    now: number;
+    budgetTokens: number;
+    /** What each fact costs beyond its text where it is shown (an id, a date). */
+    overheadTokens?: number;
+  },
 ): T[] {
   const ranked = facts
     .map((fact) => ({ fact, score: scoreFact(fact, opts.now) }))
@@ -48,7 +53,7 @@ export function selectWithinBudget<T extends ScoredFact>(
   let remaining = opts.budgetTokens;
   const selected: T[] = [];
   for (const { fact } of ranked) {
-    const tokens = estimateTokens(fact.text);
+    const tokens = estimateTokens(fact.text) + (opts.overheadTokens ?? 0);
     if (tokens <= remaining) {
       selected.push(fact);
       remaining -= tokens;

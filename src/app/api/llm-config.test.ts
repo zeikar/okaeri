@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { CHAT_OPENAI_MODEL, CLIENT_LLM_TIMEOUT_MS } from "./chat-limits";
-import { DEFAULT_LLM_TIMEOUT_MS, readLLMConfig } from "./llm-config";
+import {
+  DEFAULT_LLM_TIMEOUT_MS,
+  DEFAULT_LOCAL_CONTEXT_TOKENS,
+  DEFAULT_OPENAI_CONTEXT_TOKENS,
+  readLLMConfig,
+} from "./llm-config";
 
 describe("readLLMConfig", () => {
   it("uses OpenAI with the pinned model when no base URL is set", () => {
@@ -10,6 +15,7 @@ describe("readLLMConfig", () => {
         apiKey: "sk",
         model: CHAT_OPENAI_MODEL,
         timeoutMs: DEFAULT_LLM_TIMEOUT_MS,
+        contextTokens: DEFAULT_OPENAI_CONTEXT_TOKENS,
       },
     });
   });
@@ -32,6 +38,7 @@ describe("readLLMConfig", () => {
         baseURL: "http://127.0.0.1:11434/v1",
         model: "qwen3:8b",
         timeoutMs: 120_000,
+        contextTokens: DEFAULT_LOCAL_CONTEXT_TOKENS,
       },
     });
   });
@@ -86,6 +93,27 @@ describe("readLLMConfig", () => {
     (value) => {
       expect(
         readLLMConfig({ OPENAI_API_KEY: "sk", OKAERI_LLM_TIMEOUT_MS: value }),
+      ).toMatchObject({ ok: false });
+    },
+  );
+
+  it("takes the model's context size from the environment", () => {
+    expect(
+      readLLMConfig({
+        OPENAI_API_KEY: "sk",
+        OKAERI_LLM_CONTEXT_TOKENS: "32768",
+      }),
+    ).toMatchObject({ ok: true, config: { contextTokens: 32_768 } });
+  });
+
+  it.each(["abc", "4095", "8192.5"])(
+    "refuses a context size of %s",
+    (value) => {
+      expect(
+        readLLMConfig({
+          OPENAI_API_KEY: "sk",
+          OKAERI_LLM_CONTEXT_TOKENS: value,
+        }),
       ).toMatchObject({ ok: false });
     },
   );

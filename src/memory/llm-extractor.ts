@@ -6,6 +6,12 @@
  */
 import type { LLMMessage, LLMProvider } from "@charivo/core";
 
+import {
+  afterReasoning,
+  formatLocalTime,
+  isRecord,
+  jsonValues,
+} from "../llm/reply-json";
 import type { Candidate, ExtractionInput, FactExtractor } from "./extractor";
 import type { Turn } from "./types";
 
@@ -68,7 +74,7 @@ export function buildExtractionPrompt(input: ExtractionInput): {
   const data = {
     knownNotes: input.facts.map((fact) => ({
       id: alias(noteIds, "n", fact.id),
-      date: formatTime(fact.createdAt).slice(0, 10),
+      date: formatLocalTime(fact.createdAt).slice(0, 10),
       text: fact.text,
     })),
     context: describeTurns(input.context),
@@ -78,7 +84,8 @@ export function buildExtractionPrompt(input: ExtractionInput): {
   return {
     messages: [
       { role: "system", content: INSTRUCTIONS },
-      { role: "user", content: JSON.stringify(data, null, 2) },
+      // Compact: indentation would cost a small context dearly.
+      { role: "user", content: JSON.stringify(data) },
     ],
     resolve: (candidate) => {
       const lookup = (ids: Map<string, string>, short: string) =>
@@ -99,17 +106,9 @@ function describeTurn(turn: Turn, id: string) {
   return {
     id,
     speaker: turn.role === "user" ? "user" : "character",
-    time: formatTime(turn.at),
+    time: formatLocalTime(turn.at),
     text: turn.text,
   };
-}
-
-/** Local time, which is the user's: the server runs on their machine. */
-function formatTime(at: number): string {
-  const d = new Date(at);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const weekday = d.toLocaleDateString("en-US", { weekday: "short" });
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${weekday} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 /**
@@ -122,12 +121,10 @@ function formatTime(at: number): string {
  * is a failure to retry, not a conversation with nothing to remember.
  */
 export function parseExtractorReply(reply: string): Candidate[] {
-  const lower = reply.toLowerCase();
-  const thoughtEnd = lower.lastIndexOf("</think>");
-  if (lower.lastIndexOf("<think>") > thoughtEnd) {
+  const text = afterReasoning(reply);
+  if (text === undefined) {
     throw new ExtractorReplyError("The reply stops inside its reasoning");
   }
-  const text = thoughtEnd === -1 ? reply : reply.slice(thoughtEnd + 8);
 
   const items = findItems(text);
   if (!items) throw new ExtractorReplyError("The reply has no JSON items list");
@@ -166,54 +163,13 @@ function isNoOp(item: unknown): boolean {
  */
 function findItems(text: string): unknown[] | undefined {
   let emptyArray: unknown[] | undefined;
-  let from = 0;
-  while (from < text.length) {
-    const start = text.slice(from).search(/[[{]/);
-    if (start === -1) break;
-    const open = from + start;
-    const close = balancedEnd(text, open);
-    if (close === -1) {
-      // An unclosed bracket in the prose: the JSON may still follow it.
-      from = open + 1;
-      continue;
-    }
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text.slice(open, close + 1));
-    } catch {
-      // Prose in brackets, not JSON: look inside it.
-      from = open + 1;
-      continue;
-    }
+  for (const parsed of jsonValues(text)) {
     // A bare array of items holds objects; `[1]` is a footnote.
     if (Array.isArray(parsed) && parsed.some(isRecord)) return parsed;
     if (Array.isArray(parsed) && parsed.length === 0) emptyArray ??= parsed;
     if (isRecord(parsed) && Array.isArray(parsed.items)) return parsed.items;
-    from = close + 1;
   }
   return emptyArray;
-}
-
-/** Where the bracket opened at `open` closes, skipping strings; -1 if never. */
-function balancedEnd(text: string, open: number): number {
-  let depth = 0;
-  let inString = false;
-  for (let i = open; i < text.length; i++) {
-    const char = text[i];
-    if (inString) {
-      if (char === "\\") i += 1;
-      else if (char === '"') inString = false;
-    } else if (char === '"') {
-      inString = true;
-    } else if (char === "{" || char === "[") {
-      depth += 1;
-    } else if (char === "}" || char === "]") {
-      depth -= 1;
-      if (depth === 0) return i;
-    }
-  }
-  return -1;
 }
 
 function toCandidate(item: unknown): Candidate | undefined {
@@ -236,8 +192,4 @@ function toCandidate(item: unknown): Candidate | undefined {
     return { action, targetId, text, importance, sourceTurnId };
   }
   return undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }

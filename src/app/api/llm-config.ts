@@ -11,10 +11,25 @@ export interface LLMConfig {
   baseURL?: string;
   model: string;
   timeoutMs: number;
+  /**
+   * How many tokens the model takes in, prompt and reply together. The
+   * budgets of the calls that close a session (memory, summary) come from it.
+   */
+  contextTokens: number;
 }
 
 /** The server's default bound on one LLM request. */
 export const DEFAULT_LLM_TIMEOUT_MS = 30_000;
+
+/**
+ * Context sizes when `OKAERI_LLM_CONTEXT_TOKENS` is unset: a window any local
+ * server gives (a server set smaller cuts the prompt silently), and well
+ * under the OpenAI model's.
+ */
+export const DEFAULT_LOCAL_CONTEXT_TOKENS = 4_096;
+export const DEFAULT_OPENAI_CONTEXT_TOKENS = 128_000;
+/** Below this, a close's instructions leave no room for the conversation. */
+const MIN_CONTEXT_TOKENS = DEFAULT_LOCAL_CONTEXT_TOKENS;
 
 export type LLMConfigResult =
   | { ok: true; config: LLMConfig }
@@ -45,6 +60,21 @@ export function readLLMConfig(
     }
   }
 
+  let contextTokens: number | undefined;
+  const rawContext = env.OKAERI_LLM_CONTEXT_TOKENS?.trim();
+  if (rawContext) {
+    contextTokens = Number(rawContext);
+    if (
+      !Number.isInteger(contextTokens) ||
+      contextTokens < MIN_CONTEXT_TOKENS
+    ) {
+      return {
+        ok: false,
+        error: `OKAERI_LLM_CONTEXT_TOKENS must be a whole number of at least ${MIN_CONTEXT_TOKENS}`,
+      };
+    }
+  }
+
   if (baseURL) {
     if (!model) {
       return {
@@ -55,7 +85,16 @@ export function readLLMConfig(
     // Never OPENAI_API_KEY: the OpenAI key stays with OpenAI. A local server
     // checks no key, but the SDK needs a non-empty one.
     const apiKey = env.OKAERI_LLM_API_KEY?.trim() || "local";
-    return { ok: true, config: { apiKey, baseURL, model, timeoutMs } };
+    return {
+      ok: true,
+      config: {
+        apiKey,
+        baseURL,
+        model,
+        timeoutMs,
+        contextTokens: contextTokens ?? DEFAULT_LOCAL_CONTEXT_TOKENS,
+      },
+    };
   }
 
   // A model named for a local server, with its URL missing or mistyped, must
@@ -76,6 +115,11 @@ export function readLLMConfig(
   }
   return {
     ok: true,
-    config: { apiKey, model: CHAT_OPENAI_MODEL, timeoutMs },
+    config: {
+      apiKey,
+      model: CHAT_OPENAI_MODEL,
+      timeoutMs,
+      contextTokens: contextTokens ?? DEFAULT_OPENAI_CONTEXT_TOKENS,
+    },
   };
 }

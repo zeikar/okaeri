@@ -105,6 +105,28 @@ describe("SqliteMemory.ingest", () => {
     expect((await memory.list(SCOPE))[0]!.createdAt).toBe(1_234);
   });
 
+  it("gives a chunk only the context lines that fit their budget, nearest first", async () => {
+    const run = scripted([], [], []);
+    // With 30 overhead each: u1 costs 130, u2 32, u3 31.
+    const turns = [
+      user("u1", "x".repeat(400), 1),
+      user("u2", "short", 2),
+      user("u3", "now", 3),
+    ];
+    await makeMemory({
+      extractor: run.extractor,
+      chunkTokens: 40,
+      contextTokens: 40,
+    }).ingest(SCOPE, "s1", turns);
+    expect(run.inputs.map((input) => input.turns.map((t) => t.id))).toEqual([
+      ["u1"],
+      ["u2"],
+      ["u3"],
+    ]);
+    expect(run.inputs[2]!.context.map((t) => t.id)).toEqual(["u2"]);
+    expect(run.inputs[1]!.context).toEqual([]);
+  });
+
   it("splits a long session into chunks, each with earlier turns as context, and keeps the chunks before a failure", async () => {
     const { setup, make } = sharedDb();
     const first = scripted(
