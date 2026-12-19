@@ -51,6 +51,7 @@ export async function turnPrompt(
         memory: app.memory,
         now: app.now(),
         raiseThreadId,
+        weather: await app.weather?.current(),
       },
       contextBudgets(contextTokens),
     );

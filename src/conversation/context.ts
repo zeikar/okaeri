@@ -7,6 +7,7 @@
  */
 import type { DatabaseSync } from "node:sqlite";
 
+import { weatherLine, type Weather } from "../server/weather";
 import { formatLocalTime } from "../llm/reply-json";
 import { estimateTokens, truncateToTokens } from "../memory/tokens";
 import type { Memory, MemoryScope } from "../memory/types";
@@ -67,6 +68,8 @@ export async function buildContext(
     now: number;
     /** The thread her cue asks her to bring up now (4.3). */
     raiseThreadId?: string | null;
+    /** The weather where the user is, when it is known. */
+    weather?: Weather | null;
   },
   budgets: ContextBudgets,
 ): Promise<BuiltContext> {
@@ -158,7 +161,7 @@ export async function buildContext(
     );
   }
 
-  let situationText = situation(db, scope, now);
+  let situationText = situation(db, scope, now, deps.weather ?? null);
   if (raise) {
     situationText += [
       "",
@@ -178,7 +181,12 @@ function threadLine(t: { text: string; date: string | null }): string {
 }
 
 /** The time, and how long since the last conversation ended. */
-function situation(db: DatabaseSync, scope: MemoryScope, now: number): string {
+function situation(
+  db: DatabaseSync,
+  scope: MemoryScope,
+  now: number,
+  weather: Weather | null,
+): string {
   const hour = new Date(now).getHours();
   const lines = [
     "## Now",
@@ -188,6 +196,7 @@ function situation(db: DatabaseSync, scope: MemoryScope, now: number): string {
         : ""
     }`,
   ];
+  if (weather) lines.push(weatherLine(weather));
   const row = db
     .prepare(
       `SELECT last_seen_at FROM relationship

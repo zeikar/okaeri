@@ -1,8 +1,14 @@
 "use client";
 
-import { useCallback, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 
-import { minutesOf, sceneAt } from "../lib/scene";
+import { minutesOf, sceneAt, sceneWeatherOf } from "../lib/scene";
+import type { Weather } from "../../server/weather";
 
 const BACKGROUND_URL = "/api/character/background";
 
@@ -21,9 +27,12 @@ export interface Room {
 export function Scene({
   room,
   now,
+  weather,
   children,
 }: {
   room?: Room;
+  /** Where the user is, when `OKAERI_LOCATION` is set; else a clear sky. */
+  weather: Weather | null;
   /** Unset until the page has mounted: the server doesn't know the hour. */
   now: Date | null;
   children: ReactNode;
@@ -41,7 +50,9 @@ export function Scene({
       setRoomFailed(true);
     }
   }, []);
-  const light = now ? sceneAt(minutesOf(now)) : null;
+  const light = now
+    ? sceneAt(minutesOf(now), weather && sceneWeatherOf(weather))
+    : null;
   const showRoom = room && !roomFailed;
 
   return (
@@ -66,6 +77,52 @@ export function Scene({
           className="absolute inset-0"
           style={{ backgroundImage: STARS, opacity: light?.stars ?? 0 }}
         />
+        {light && light.clouds > 0 && (
+          <div
+            className="absolute inset-0"
+            style={{
+              opacity: light.clouds,
+              backgroundImage: CLOUDS.map(
+                ([size, at]) =>
+                  `radial-gradient(${size} at ${at}, ${light.cloudColor}, transparent 70%)`,
+              ).join(", "),
+            }}
+          />
+        )}
+        {light?.fall && (
+          <>
+            {/* One tile taller than the page, moved down a tile each loop,
+                so only the compositor works. */}
+            <div
+              className="absolute inset-x-0 -top-[160px] bottom-0 animate-[okaeri-fall-far_var(--fall-far)_linear_infinite] will-change-transform motion-reduce:animate-none"
+              style={
+                {
+                  "--fall-far": light.fall === "rain" ? "0.75s" : "11s",
+                  backgroundImage: FALL[light.fall].far,
+                  backgroundSize: "160px 160px",
+                  opacity: light.fallStrength * 0.7,
+                } as CSSProperties
+              }
+            />
+            <div
+              className="absolute inset-x-0 -top-[240px] bottom-0 animate-[okaeri-fall-near_var(--fall-near)_linear_infinite] will-change-transform motion-reduce:animate-none"
+              style={
+                {
+                  "--fall-near": light.fall === "rain" ? "0.55s" : "8s",
+                  backgroundImage: FALL[light.fall].near,
+                  backgroundSize: "240px 240px",
+                  opacity: light.fallStrength,
+                } as CSSProperties
+              }
+            />
+          </>
+        )}
+        {light && light.haze > 0 && (
+          <div
+            className="absolute inset-0 bg-linear-to-t from-white to-white/40"
+            style={{ opacity: light.haze }}
+          />
+        )}
 
         {showRoom && (
           <div
@@ -151,3 +208,50 @@ const STARS = (() => {
   }
   return stars.join(", ");
 })();
+
+/** Soft clouds in the upper sky: each one's size and where it sits. */
+const CLOUDS = [
+  ["34% 9%", "18% 16%"],
+  ["26% 7%", "52% 9%"],
+  ["40% 10%", "80% 24%"],
+  ["22% 6%", "35% 38%"],
+  ["30% 8%", "70% 47%"],
+] as const;
+
+/**
+ * A tile of drops or flakes as an SVG data URL. The drops are straight: the
+ * layer moves only down, a whole tile per loop.
+ */
+function fallTile(kind: "rain" | "snow", size: number, count: number): string {
+  let seed = kind === "rain" ? 11 : 23;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const marks: string[] = [];
+  for (let i = 0; i < count; i++) {
+    // Each mark stays inside the tile, so none is cut at its edge.
+    if (kind === "rain") {
+      const length = size * (0.08 + random() * 0.06);
+      const x = (1 + random() * (size - 2)).toFixed(1);
+      const y = 1 + random() * (size - length - 2);
+      marks.push(
+        `<line x1='${x}' y1='${y.toFixed(1)}' x2='${x}' y2='${(y + length).toFixed(1)}' stroke='rgb(225,232,255)' stroke-opacity='${(0.35 + random() * 0.35).toFixed(2)}' stroke-width='1' stroke-linecap='round'/>`,
+      );
+    } else {
+      const r = 0.8 + random() * (size / 110);
+      const x = (r + random() * (size - 2 * r)).toFixed(1);
+      const y = (r + random() * (size - 2 * r)).toFixed(1);
+      marks.push(
+        `<circle cx='${x}' cy='${y}' r='${r.toFixed(1)}' fill='white' fill-opacity='${(0.55 + random() * 0.4).toFixed(2)}'/>`,
+      );
+    }
+  }
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}'>${marks.join("")}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+const FALL = {
+  rain: { near: fallTile("rain", 240, 26), far: fallTile("rain", 160, 30) },
+  snow: { near: fallTile("snow", 240, 14), far: fallTile("snow", 160, 22) },
+};

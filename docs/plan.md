@@ -486,7 +486,11 @@ behavior, this document wins. Order:
    optional image in her folder whose window panes are transparent, so that
    sky shows through, and the same hour tints the room, lights its lamp at
    night and dims her a little. A character without a room stands against
-   the sky. Next: the weather, from a location the user sets, in the sky and
-   in what she is told.
+   the sky. With `OKAERI_LOCATION` set, the server reads the weather there
+   from Open-Meteo, at most every 15 minutes while she is open, the location
+   rounded to about a kilometre: dawn and dusk move to the sun's real
+   hours, clouds grey the sky and dim the room, rain, snow and fog are drawn
+   past the window, and her situation says the weather, to mention only when
+   it fits. Unset, nothing leaves the machine and the sky is clear.
 
 Making the repo public and releasing a Charivo package need approval.

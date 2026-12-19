@@ -41,6 +41,10 @@ Her voice is local [mlx-audio](https://github.com/Blaizzy/mlx-audio) when
 `pnpm tts` is running (Apple Silicon, needs `uv`), and the browser's Web Speech
 voice otherwise.
 
+Set `OKAERI_LOCATION` (latitude,longitude) and the sky in her window follows
+the weather and the sun where you are, and she knows the weather; it is read
+from [Open-Meteo](https://open-meteo.com). Unset, nothing is sent.
+
 Checks: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`,
 `pnpm build`.
 

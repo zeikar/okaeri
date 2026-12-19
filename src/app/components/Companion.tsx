@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useCompanion } from "../hooks/useCompanion";
 import { MemorySheet } from "./MemorySheet";
 import { MessageInput } from "./MessageInput";
+import type { Weather } from "../../server/weather";
 import { Scene, type Room } from "./Scene";
 
 /**
@@ -32,10 +33,11 @@ export function Companion({
   const [memoryOpen, setMemoryOpen] = useState(false);
   const closeMemory = useCallback(() => setMemoryOpen(false), []);
   const now = useNow();
+  const weather = useWeather();
 
   return (
     <main className="relative h-[100dvh] overflow-hidden text-white">
-      <Scene room={room} now={now}>
+      <Scene room={room} now={now} weather={weather}>
         {/* The hook puts the canvas in here, and the Iki renderer fits her
             to this box: square like the models, standing on the bottom edge
             so a bust never ends mid-page, with some room above her head. */}
@@ -167,6 +169,51 @@ function useNow(): Date | null {
     };
   }, []);
   return now;
+}
+
+/**
+ * How often the page asks for the weather: the server's own reading is kept
+ * 15 minutes, and asking at a third of that keeps the sky within half an hour
+ * of the weather outside.
+ */
+const WEATHER_POLL_MS = 5 * 60_000;
+
+/**
+ * The weather where the user is, from the server: null without a location,
+ * and the last reading kept through a failed ask.
+ */
+function useWeather(): Weather | null {
+  const [weather, setWeather] = useState<Weather | null>(null);
+  useEffect(() => {
+    let asked = 0;
+    const ask = async () => {
+      asked = Date.now();
+      try {
+        const response = await fetch("/api/weather");
+        if (!response.ok) return;
+        const body = (await response.json()) as { weather: Weather | null };
+        setWeather(body.weather);
+      } catch {
+        // Offline or restarting: the sky keeps the last reading.
+      }
+    };
+    const onVisible = () => {
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - asked >= WEATHER_POLL_MS
+      ) {
+        void ask();
+      }
+    };
+    void ask();
+    const timer = setInterval(() => void ask(), WEATHER_POLL_MS);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+  return weather;
 }
 
 /** In the user's own locale: the clock is theirs, whatever she speaks. */

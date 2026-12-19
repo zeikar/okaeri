@@ -25,6 +25,7 @@ import type { Memory, MemoryScope } from "../memory/types";
 import { Lease } from "./lease";
 import { speakFirstLockedOff, storedSpeakFirst } from "./memory-screen";
 import { closingLLM } from "./llm";
+import { readLocation, WeatherSource } from "./weather";
 
 /** The database file, in the gitignored `.data/` folder. */
 const DATABASE_PATH = join(process.cwd(), ".data", "okaeri.db");
@@ -46,6 +47,8 @@ export type App = {
   closer: SessionCloser;
   speaking: SpeakingFirst;
   lease: Lease;
+  /** The weather where the user is, when `OKAERI_LOCATION` is set. */
+  weather: WeatherSource | null;
 };
 
 const realTimers: Timers = {
@@ -64,7 +67,7 @@ const APP_KEY = Symbol.for("okaeri.app");
 
 export function getApp(): App {
   const holder = globalThis as { [APP_KEY]?: App };
-  holder[APP_KEY] ??= createApp();
+  holder[APP_KEY] ??= createApp({ weather: weatherFromEnv() });
   return holder[APP_KEY];
 }
 
@@ -78,7 +81,21 @@ export type AppOptions = {
    * memory screen's toggle, unless `OKAERI_SPEAK_FIRST=off`.
    */
   speakFirst?: () => boolean;
+  /** None by default: only the server reads `OKAERI_LOCATION`. */
+  weather?: WeatherSource | null;
 };
+
+/** The weather source `OKAERI_LOCATION` asks for, or none. */
+function weatherFromEnv(): WeatherSource | null {
+  try {
+    const location = readLocation();
+    return location ? new WeatherSource({ location, now: Date.now }) : null;
+  } catch (error) {
+    // She still talks without it; the log says why the sky is plain.
+    console.error(error instanceof Error ? error.message : error);
+    return null;
+  }
+}
 
 /**
  * Builds the app. The server uses `getApp()`; the evaluation set builds its
@@ -89,6 +106,7 @@ export function createApp({
   now = Date.now,
   timers = realTimers,
   speakFirst,
+  weather = null,
 }: AppOptions = {}): App {
   // Each character remembers on its own: its folder's name is the scope.
   const scope = { userId: "local", characterId: getCharacter().character.id };
@@ -149,5 +167,6 @@ export function createApp({
     closer,
     speaking,
     lease: new Lease(now),
+    weather,
   };
 }

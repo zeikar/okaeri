@@ -9,3 +9,17 @@
   /* The night's ink: the shades over the scene and dark text on white. */
   --color-ink: #1d1838;
 }
+
+/* What falls past her window: a layer of tiled drops or flakes, moved
+   straight down by exactly one tile per loop, so the loop has no seam. Still
+   for reduced motion. */
+@keyframes okaeri-fall-near {
+  to {
+    transform: translateY(240px);
+  }
+}
+@keyframes okaeri-fall-far {
+  to {
+    transform: translateY(160px);
+  }
+}

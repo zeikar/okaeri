@@ -34,6 +34,29 @@ describe("buildContext", () => {
     expect(text).not.toContain("late for them");
   });
 
+  it("tells her the weather in the situation, when it is known", async () => {
+    expect(await context()).not.toContain("weather");
+    const built = await buildContext(
+      {
+        db,
+        scope: SCOPE,
+        memory,
+        now: NOW,
+        weather: {
+          sky: "snow",
+          temperatureC: -2.4,
+          sunrise: 460,
+          sunset: 1036,
+        },
+      },
+      BUDGETS,
+    );
+    expect(built.situation).toContain(
+      "The weather where they are: snowing, -2°C.",
+    );
+    expect(built.text).not.toContain("weather");
+  });
+
   it("notes when it is late for them", async () => {
     expect(await context(new Date(2026, 11, 18, 23, 30).getTime())).toContain(
       "late for them",
