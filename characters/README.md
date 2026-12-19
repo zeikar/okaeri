@@ -13,6 +13,7 @@ characters/
   stella/          Stella, who speaks English (the default)
     character.json
     model.iki
+    room.webp      her room, drawn behind her
   okaeri/          Kaeri, who speaks Korean
     character.json
     model.iki
@@ -43,6 +44,8 @@ characters/
 | `voice.instructions`  | no       | Her speaking style, sent to a voice that takes one (at most 300 characters).                                                                                               |
 | `localVoice`          | yes      | The local voice `pnpm tts` speaks with, `voice` and `language`, by the names Qwen3-TTS CustomVoice knows them under; its model card lists them.                            |
 | `model`               | yes      | The file in this folder that is her model: an [Iki](https://github.com/zeikar/iki) model (`.iki`).                                                                         |
+| `background.image`    | no       | Her room, drawn behind her: a `webp`, `png`, `avif` or `jpg` file in this folder. Make the window panes transparent and the page draws the sky at the local hour through them, and tints the room by the same hour, so draw it in plain daylight. It covers the page and is cropped from the middle, so a narrow window shows its middle only. Without one she stands against the sky. |
+| `background.lamp`     | no       | `{ "x", "y" }`, each 0 to 1 from the image's top-left: the lamp that glows at night. |
 
 An unknown field is an error, so a typo doesn't go unnoticed: the page fails
 to load, and the server's log says what is wrong with the file.
@@ -56,4 +59,5 @@ Charivo's `examples/web` model. Stella is Iki's
 sample character, drawn as one finished picture and rigged by Iki's
 auto-rigger, from [Iki](https://github.com/zeikar/iki)'s
 `examples/playground/public/stella.iki`. Both models are under Iki's MIT
-license.
+license. Stella's room was made for okaeri with an image model and ships
+under this repository's license.

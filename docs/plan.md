@@ -481,5 +481,12 @@ behavior, this document wins. Order:
    account without an API key. Her own model is the default, so a run needs
    nothing more than the app does.
 6. The memory screen (4.5)
+7. The scene: she is in her room, not on a blank stage. The sky is drawn in
+   code for the local hour (dawn, day, dusk, night, stars), her room is an
+   optional image in her folder whose window panes are transparent, so that
+   sky shows through, and the same hour tints the room, lights its lamp at
+   night and dims her a little. A character without a room stands against
+   the sky. Next: the weather, from a location the user sets, in the sky and
+   in what she is told.
 
 Making the repo public and releasing a Charivo package need approval.

@@ -3,5 +3,11 @@ import { Companion } from "./components/Companion";
 
 // Rendered per request, as the layout says: she isn't baked in at build.
 export default function Page() {
-  return <Companion character={getCharacter().character} />;
+  const { character, background } = getCharacter();
+  return (
+    <Companion
+      character={character}
+      room={background && { lamp: background.lamp }}
+    />
+  );
 }

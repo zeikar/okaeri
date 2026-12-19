@@ -56,7 +56,8 @@ the scenarios whose name matches.
 ## Characters
 
 She is a folder in [characters/](./characters/): a `character.json` with her
-name, persona and voice, and her model. Stella (`stella`, the default) speaks
+name, persona and voice, her model, and optionally her room, drawn behind her
+with the sky at your local hour in its window. Stella (`stella`, the default) speaks
 English; for Kaeri, who speaks Korean, set `OKAERI_CHARACTER=okaeri` in
 `.env.local`. Edit a folder to change her, or add one of your own and set
 `OKAERI_CHARACTER` to its name; each character remembers on its own. [characters/README.md](./characters/README.md)

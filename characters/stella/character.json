@@ -8,5 +8,6 @@
     "instructions": "Bright, gentle and conversational."
   },
   "localVoice": { "voice": "vivian", "language": "english" },
-  "model": "model.iki"
+  "model": "model.iki",
+  "background": { "image": "room.webp", "lamp": { "x": 0.18, "y": 0.33 } }
 }

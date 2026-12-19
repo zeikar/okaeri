@@ -18,6 +18,16 @@ describe("the shipped characters", () => {
     expect(localVoice.language).toBe("english");
   });
 
+  it("gives Stella her room, with the lamp that lights it", () => {
+    const { background } = loadCharacter({});
+    expect(background?.path.endsWith(join("stella", "room.webp"))).toBe(true);
+    expect(background?.type).toBe("image/webp");
+    expect(background?.lamp).toEqual({
+      x: expect.any(Number),
+      y: expect.any(Number),
+    });
+  });
+
   it("loads Kaeri, with okaeri as her id so what she remembers stays hers", () => {
     const { character, language, localVoice, modelPath } = loadCharacter({
       OKAERI_CHARACTER: "okaeri",
@@ -53,6 +63,9 @@ describe("loadCharacter", () => {
       typeof json === "string" ? json : JSON.stringify(json),
     );
     writeFileSync(join(dir, id, model), "model");
+    // Files a background can name.
+    writeFileSync(join(dir, id, "mio.png"), "image");
+    writeFileSync(join(dir, id, "png"), "image");
   }
   const load = (id: string) => loadCharacter({ OKAERI_CHARACTER: id }, dir);
 
@@ -68,6 +81,22 @@ describe("loadCharacter", () => {
     });
     expect(localVoice).toEqual({ voice: "vivian", language: "english" });
     expect(modelPath).toBe(join(dir, "mio", "mio.iki"));
+  });
+
+  it("reads a background, and a character without one has none", () => {
+    write("plain", VALID);
+    expect(load("plain").background).toBeUndefined();
+
+    write("roomy", {
+      ...VALID,
+      background: { image: "room.PNG", lamp: { x: 0.2, y: 0.4 } },
+    });
+    writeFileSync(join(dir, "roomy", "room.PNG"), "image");
+    expect(load("roomy").background).toEqual({
+      path: join(dir, "roomy", "room.PNG"),
+      type: "image/png",
+      lamp: { x: 0.2, y: 0.4 },
+    });
   });
 
   it("refuses a name that could leave the characters folder", () => {
@@ -89,6 +118,30 @@ describe("loadCharacter", () => {
       ["escape", { ...VALID, model: "../x.iki" }, /"model"/],
       ["nomodel", { ...VALID, model: "other.iki" }, /isn't a file/],
       ["longname", { ...VALID, name: "x".repeat(65) }, /"name"/],
+      ["bgstring", { ...VALID, background: "room.png" }, /"background"/],
+      [
+        "bgmissing",
+        { ...VALID, background: { image: "x.png" } },
+        /isn't a file/,
+      ],
+      ["bgtype", { ...VALID, background: { image: "mio.iki" } }, /webp, png/],
+      [
+        "bgescape",
+        { ...VALID, background: { image: "../a.png" } },
+        /"background.image"/,
+      ],
+      [
+        "bglamp",
+        { ...VALID, background: { image: "mio.png", lamp: { x: 2, y: 0 } } },
+        /"background.lamp"/,
+      ],
+      ["bgnodot", { ...VALID, background: { image: "png" } }, /webp, png/],
+      ["badtag", { ...VALID, language: "en-12" }, /"language"/],
+      [
+        "bgtypo",
+        { ...VALID, background: { image: "mio.iki", lmap: {} } },
+        /unknown field "background.lmap"/,
+      ],
       [
         "long",
         { ...VALID, personality: "x".repeat(6_000) },

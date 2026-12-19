@@ -3,9 +3,12 @@ import { useState } from "react";
 import { MAX_INPUT_CHARS } from "../api/chat-limits";
 
 export function MessageInput({
+  name,
   disabled,
   onSend,
 }: {
+  /** Hers, for the placeholder. */
+  name: string;
   disabled: boolean;
   onSend(text: string): void;
 }) {
@@ -14,7 +17,7 @@ export function MessageInput({
 
   return (
     <form
-      className="flex gap-2"
+      className="flex w-full max-w-xl items-center gap-2 rounded-full border border-white/25 bg-white/10 py-1.5 pr-1.5 pl-5 backdrop-blur-md transition-colors focus-within:border-white/70 focus-within:bg-white/15 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-white/70 has-[input:disabled]:opacity-60"
       onSubmit={(event) => {
         event.preventDefault();
         if (!canSend) return;
@@ -24,7 +27,8 @@ export function MessageInput({
     >
       <input
         aria-label="Message"
-        className="min-w-0 flex-1 rounded-full border border-stone-300 bg-white px-4 py-2.5 text-[15px] outline-none focus:border-stone-500 disabled:bg-stone-100"
+        placeholder={`Talk to ${name}`}
+        className="min-w-0 flex-1 bg-transparent py-1.5 text-[15px] text-white outline-none placeholder:text-white/60"
         value={draft}
         maxLength={MAX_INPUT_CHARS}
         disabled={disabled}
@@ -39,10 +43,22 @@ export function MessageInput({
       />
       <button
         type="submit"
-        className="rounded-full bg-stone-800 px-5 py-2.5 text-[15px] text-white disabled:bg-stone-300"
+        aria-label="Send"
+        className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-ink transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:bg-white/15 disabled:text-white/60"
         disabled={!canSend}
       >
-        Send
+        <svg
+          aria-hidden
+          viewBox="0 0 20 20"
+          className="size-[18px]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M10 16V4M5 9l5-5 5 5" />
+        </svg>
       </button>
     </form>
   );

@@ -1,1 +1,11 @@
 @import "tailwindcss";
+
+@theme {
+  /* The serif her name and her lines are set in, with a Korean myeongjo for
+     a character who speaks Korean. */
+  --font-serif:
+    "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua",
+    "Nanum Myeongjo", "AppleMyungjo", Georgia, serif;
+  /* The night's ink: the shades over the scene and dark text on white. */
+  --color-ink: #1d1838;
+}

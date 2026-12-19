@@ -20,7 +20,7 @@ export default function RootLayout({
   return (
     <html lang={getCharacter().language}>
       <body
-        className="bg-stone-50"
+        className="bg-ink"
         style={{
           fontFamily:
             'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
