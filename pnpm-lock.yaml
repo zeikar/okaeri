@@ -18,8 +18,8 @@ importers:
         specifier: ^0.14.4
         version: 0.14.4
       '@charivo/render-iki':
-        specifier: ^0.3.8
-        version: 0.3.8
+        specifier: ^0.4.0
+        version: 0.4.0
       '@charivo/server':
         specifier: ^0.13.2
         version: 0.13.2(ws@8.23.3)
@@ -89,8 +89,8 @@ packages:
     resolution: {integrity: sha512-xpdxfSZVeoFo/3+aIibnWcqgHxU4AJjIbDDO1ev5RUP/sdByiQMajbosYlfvBGi6NtAFWFhML3KkdHdl+GTq3Q==}
     engines: {node: '>=22.0.0'}
 
-  '@charivo/render-iki@0.3.8':
-    resolution: {integrity: sha512-4iwBinXC/ypT7bYaAX+f5kv6DsSQkvVNT2btD69SAY99qvmbqI+w9sDp6kTqrbIjrTUyuT73n8JzS905uRbAVA==}
+  '@charivo/render-iki@0.4.0':
+    resolution: {integrity: sha512-j0hyk1VmGfyMx/2ccLklximiGw3aYeVClUoNFEgw5eIXFiA+sY7wM1EFxvEZcvFwr6KA4e1RF0XMPzoAAz+aHw==}
 
   '@charivo/render@0.14.4':
     resolution: {integrity: sha512-ZHhGtcLDEmlL+AEXjbUxdTrPg5RHNR5d0T7K2lXKDNEb2HRkPgCBAaKor+lXDh89J76webRjUx1CcYtLrWzoLw==}
@@ -333,11 +333,11 @@ packages:
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
 
-  '@ikijs/engine@0.14.0':
-    resolution: {integrity: sha512-5JmrpPnS/Rouj3rygjmsgVYoMYnR+j4tRxEb0GgY+In/1S6SmO626D7maWvUXep4Ul6TQYKjqHovb7OPKsnvMA==}
+  '@ikijs/engine@0.16.0':
+    resolution: {integrity: sha512-vdAFnGnkN3RFQz+hqCzk0M/uHZ4gHY0Qc1w0o+gGRpELSZkEsY1BKqwEgCska76MA1j5wslLTAnXFS6xRq8u5A==}
 
-  '@ikijs/format@0.14.0':
-    resolution: {integrity: sha512-gwx7IB7uFk07jVYZ/IeLOiQcPTt9LmPyHgMa/xT6Ikhb6Nl0Pb1+iddg+RXwQL4nkxpnGAX0lLCy5GPxBql7tQ==}
+  '@ikijs/format@0.15.0':
+    resolution: {integrity: sha512-5zx7cmnBy7/6OQ2XC/T6VrCZX71bqmNAU4EK5MSoKZNnZoAPTHonbVK/wygM3QAPv0/cWDhNx/jlM+XpbCmeDw==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -2603,12 +2603,12 @@ snapshots:
       - ws
       - zod
 
-  '@charivo/render-iki@0.3.8':
+  '@charivo/render-iki@0.4.0':
     dependencies:
       '@charivo/core': 0.46.0
       '@charivo/render': 0.14.4
-      '@ikijs/engine': 0.14.0
-      '@ikijs/format': 0.14.0
+      '@ikijs/engine': 0.16.0
+      '@ikijs/format': 0.15.0
 
   '@charivo/render@0.14.4':
     dependencies:
@@ -2811,11 +2811,11 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
-  '@ikijs/engine@0.14.0':
+  '@ikijs/engine@0.16.0':
     dependencies:
-      '@ikijs/format': 0.14.0
+      '@ikijs/format': 0.15.0
 
-  '@ikijs/format@0.14.0': {}
+  '@ikijs/format@0.15.0': {}
 
   '@img/colour@1.1.0':
     optional: true
