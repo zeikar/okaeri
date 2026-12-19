@@ -12,6 +12,23 @@ const ALLOWED_ORIGINS = new Set(
 
 /** The response to refuse a POST with, or null when the caller may proceed. */
 export function refuseCaller(request: NextRequest): NextResponse | null {
+  const refusal = refuseForeignPage(request);
+  if (refusal) return refusal;
+  const contentType = request.headers.get("content-type") ?? "";
+  if (!/^application\/json\s*(;|$)/i.test(contentType)) {
+    return NextResponse.json(
+      { error: "Content-Type must be application/json" },
+      { status: 415 },
+    );
+  }
+  return null;
+}
+
+/**
+ * The response to refuse a GET with, or null: the Host and Origin checks
+ * alone, since a GET has no body and changes nothing.
+ */
+export function refuseForeignPage(request: NextRequest): NextResponse | null {
   const host = request.headers.get("host");
   if (host !== null && !ALLOWED_HOSTS.has(host)) {
     return NextResponse.json({ error: "Forbidden host" }, { status: 403 });
@@ -19,13 +36,6 @@ export function refuseCaller(request: NextRequest): NextResponse | null {
   const origin = request.headers.get("origin");
   if (origin !== null && !ALLOWED_ORIGINS.has(origin)) {
     return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
-  }
-  const contentType = request.headers.get("content-type") ?? "";
-  if (!/^application\/json\s*(;|$)/i.test(contentType)) {
-    return NextResponse.json(
-      { error: "Content-Type must be application/json" },
-      { status: 415 },
-    );
   }
   return null;
 }

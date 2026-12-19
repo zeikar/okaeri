@@ -13,7 +13,7 @@ import {
   readLLMConfig,
   DEFAULT_LOCAL_CONTEXT_TOKENS,
 } from "../app/api/llm-config";
-import { CHARACTER } from "../character";
+import { getCharacter } from "../character";
 import { closeBudgets } from "../conversation/budgets";
 import { Conversations, type Timers } from "../conversation/conversations";
 import { SpeakingFirst } from "../conversation/speaking-first";
@@ -35,7 +35,6 @@ export const SESSION_IDLE_MS = 30 * 60_000;
 export const ENTRY_CLOSE_WAIT_MS = 10_000;
 
 /** One person uses an install; the id only keeps the tables multi-user shaped. */
-const SCOPE = { userId: "local", characterId: CHARACTER.id };
 
 export type App = {
   db: DatabaseSync;
@@ -91,6 +90,8 @@ export function createApp({
   timers = realTimers,
   speakFirst,
 }: AppOptions = {}): App {
+  // Each character remembers on its own: its folder's name is the scope.
+  const scope = { userId: "local", characterId: getCharacter().character.id };
   const db = openDatabase(databasePath);
   // A config that is wrong now fails each close call, which waits for it to
   // be fixed; until then the budgets assume a small local model. They are
@@ -111,7 +112,7 @@ export function createApp({
   });
   const closer = new SessionCloser({
     db,
-    scope: SCOPE,
+    scope,
     memory,
     llm: closingLLM,
     now,
@@ -120,7 +121,7 @@ export function createApp({
   });
   const conversations = new Conversations({
     db,
-    scope: SCOPE,
+    scope,
     now,
     timers,
     idleMs: SESSION_IDLE_MS,
@@ -129,19 +130,19 @@ export function createApp({
   });
   const speaking = new SpeakingFirst({
     db,
-    scope: SCOPE,
+    scope,
     now,
     timers,
     conversations,
     closer,
     speakFirst:
       speakFirst ??
-      (() => !speakFirstLockedOff() && storedSpeakFirst(db, SCOPE)),
+      (() => !speakFirstLockedOff() && storedSpeakFirst(db, scope)),
     closeWaitMs: ENTRY_CLOSE_WAIT_MS,
   });
   return {
     db,
-    scope: SCOPE,
+    scope,
     now,
     memory,
     conversations,

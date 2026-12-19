@@ -1,38 +1,88 @@
-import { existsSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { CHARACTER, MODEL_PATH } from "./character";
-import {
-  SYSTEM_MESSAGE_RESERVE_CHARS,
-  TTS_INSTRUCTIONS_MAX_CHARS,
-} from "./app/api/chat-limits";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-// Checks whichever character character.ts holds, so it fails for a mistake in
-// that file, not for a different choice.
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-const publicFile = (path: string) =>
-  new URL(`../public${path}`, import.meta.url);
+import { CharacterError, DEFAULT_CHARACTER, loadCharacter } from "./character";
 
-describe("the character", () => {
-  it("has a name and a fixed id", () => {
-    expect(CHARACTER.name.trim()).not.toBe("");
-    expect(CHARACTER.id).toBe("okaeri");
-  });
-
-  it("has its model", () => {
-    expect(existsSync(publicFile(MODEL_PATH))).toBe(true);
-  });
-
-  it("has a speaking style short enough for the voice route", () => {
-    expect(CHARACTER.voice?.instructions?.length ?? 0).toBeLessThanOrEqual(
-      TTS_INSTRUCTIONS_MAX_CHARS,
+describe("the shipped character", () => {
+  it("loads, with okaeri as its id so what she remembers stays hers", () => {
+    const { character, localVoice, modelPath } = loadCharacter({});
+    expect(DEFAULT_CHARACTER).toBe("okaeri");
+    expect(character.id).toBe("okaeri");
+    expect(character.name.trim()).not.toBe("");
+    expect(localVoice.voice).not.toBe("");
+    expect(modelPath.endsWith(join("characters", "okaeri", "model.iki"))).toBe(
+      true,
     );
   });
+});
 
-  it("has a persona that fits the chat route's share for the system message", () => {
-    const persona = `${CHARACTER.description ?? ""}${CHARACTER.personality ?? ""}`;
-    // The rest is for what Charivo writes around it.
-    expect(persona.length).toBeLessThanOrEqual(
-      SYSTEM_MESSAGE_RESERVE_CHARS - 1_000,
+describe("loadCharacter", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "okaeri-characters-"));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const VALID = {
+    name: "Mio",
+    personality: "Quiet and dry.",
+    voice: { volume: 0.5, instructions: "Calm." },
+    localVoice: { voice: "vivian", language: "english" },
+    model: "mio.iki",
+  };
+  function write(id: string, json: unknown, model = "mio.iki") {
+    mkdirSync(join(dir, id));
+    writeFileSync(
+      join(dir, id, "character.json"),
+      typeof json === "string" ? json : JSON.stringify(json),
     );
+    writeFileSync(join(dir, id, model), "model");
+  }
+  const load = (id: string) => loadCharacter({ OKAERI_CHARACTER: id }, dir);
+
+  it("reads the folder OKAERI_CHARACTER names, its name as the id", () => {
+    write("mio", VALID);
+    const { character, localVoice, modelPath } = load("mio");
+    expect(character).toMatchObject({
+      id: "mio",
+      name: "Mio",
+      personality: "Quiet and dry.",
+      voice: { volume: 0.5, instructions: "Calm." },
+    });
+    expect(localVoice).toEqual({ voice: "vivian", language: "english" });
+    expect(modelPath).toBe(join(dir, "mio", "mio.iki"));
+  });
+
+  it("refuses a name that could leave the characters folder", () => {
+    for (const id of ["../okaeri", "a/b", "Mio", ".hidden", ""]) {
+      if (id === "") continue; // empty means the default
+      expect(() => load(id)).toThrow(CharacterError);
+    }
+  });
+
+  it("names what's wrong with a folder it can't use", () => {
+    const cases: [string, unknown, RegExp][] = [
+      ["missing", undefined, /doesn't exist/],
+      ["badjson", "{", /isn't valid JSON/],
+      ["noname", { ...VALID, name: " " }, /"name"/],
+      ["typo", { ...VALID, personalty: "x" }, /unknown field "personalty"/],
+      ["loud", { ...VALID, voice: { volume: 2 } }, /voice.volume/],
+      ["novoice", { ...VALID, localVoice: undefined }, /"localVoice"/],
+      ["escape", { ...VALID, model: "../x.iki" }, /"model"/],
+      ["nomodel", { ...VALID, model: "other.iki" }, /isn't a file/],
+      ["longname", { ...VALID, name: "x".repeat(65) }, /"name"/],
+      [
+        "long",
+        { ...VALID, personality: "x".repeat(6_000) },
+        /at most \d+ characters/,
+      ],
+    ];
+    for (const [id, json, message] of cases) {
+      if (json !== undefined) write(id, json);
+      expect(() => load(id)).toThrow(message);
+    }
   });
 });

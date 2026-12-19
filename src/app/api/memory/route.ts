@@ -26,8 +26,8 @@ const DELETABLE = {
 } as const;
 
 /**
- * The memory screen (docs/plan.md 4.5). A POST, as every route here, so the
- * caller check covers reading too: what she remembers is the user's. Each
+ * The memory screen (docs/plan.md 4.5). A POST, so the full caller check
+ * covers reading too: what she remembers is the user's. Each
  * change answers with the screen's new contents.
  *
  * - `{op: "read"}`

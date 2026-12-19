@@ -5,8 +5,9 @@ import { POST } from "./route";
 
 // Not the provider's defaults, so the test sees that the character's are sent.
 vi.mock("../../../character", () => ({
-  LOCAL_VOICE: "test-voice",
-  LOCAL_LANGUAGE: "test-language",
+  getCharacter: () => ({
+    localVoice: { voice: "test-voice", language: "test-language" },
+  }),
 }));
 
 const upstream = vi.fn<typeof fetch>();

@@ -17,6 +17,8 @@ import { SCENARIOS, type Kind, type Scenario } from "./scenarios";
 // Next reads it for the app; here it is read the same way, without
 // overriding what the shell already set.
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+// The scenarios are written for her, Kaeri, whichever character is set.
+delete process.env.OKAERI_CHARACTER;
 
 const llm = readLLMConfig();
 if (!llm.ok) throw new Error(llm.error);

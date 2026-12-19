@@ -11,13 +11,13 @@ import {
   createCharivo,
   getErrorMessage,
   type BrainInput,
+  type Character,
   type Charivo,
   type ConversationBrain,
   type RenderManager,
 } from "@charivo/core";
 import { createTTSManager } from "@charivo/tts";
 
-import { CHARACTER, MODEL_PATH } from "../../character";
 import { CLIENT_LLM_TIMEOUT_MS, MAX_HISTORY_TURNS } from "../api/chat-limits";
 import { RETURN_AFTER_MS, SILENCE_MS } from "../../conversation/speak-policy";
 import { LEASE_RENEW_MS } from "../../server/lease";
@@ -62,10 +62,15 @@ export interface Companion {
   send(text: string): void;
 }
 
+/** Where the page loads her model from (characters/README.md). */
+const MODEL_URL = "/api/character/model";
+
 export function useCompanion({
   canvasContainerRef,
+  character,
 }: {
   canvasContainerRef: RefObject<HTMLDivElement | null>;
+  character: Character;
 }): Companion {
   const [ready, setReady] = useState(false);
   const [entered, setEntered] = useState(false);
@@ -145,7 +150,7 @@ export function useCompanion({
         // No canvas option, so she doesn't follow the mouse.
         renderManager = createRenderManager(createIkiRenderer({ canvas }));
         await renderManager.initialize();
-        await renderManager.loadModel(MODEL_PATH);
+        await renderManager.loadModel(MODEL_URL);
         if (disposed) {
           await destroyOrphanRenderManager();
           return;
@@ -178,7 +183,7 @@ export function useCompanion({
           renderer: renderManager,
           brain,
           tts,
-          character: CHARACTER,
+          character,
         });
         charivo = instance;
 
@@ -259,7 +264,7 @@ export function useCompanion({
         console.error("Failed to dispose Charivo:", disposeError);
       });
     };
-  }, [canvasContainerRef, tab]);
+  }, [canvasContainerRef, character, tab]);
 
   // Another tab took her over: she stops, and this tab goes back to its
   // cover, which offers to take her back.

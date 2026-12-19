@@ -53,6 +53,14 @@ it is not part of `pnpm test`. The report, with what she remembered and was
 told for each line, goes to `.data/eval/`; `pnpm eval -t <name>` runs only
 the scenarios whose name matches.
 
+## Characters
+
+She is a folder in [characters/](./characters/): a `character.json` with her
+name, persona and voice, and her model. Edit `characters/okaeri/` to change
+her, or add a folder of your own and set `OKAERI_CHARACTER` to its name; each
+character remembers on its own. [characters/README.md](./characters/README.md)
+lists the fields.
+
 ## License
 
 MIT

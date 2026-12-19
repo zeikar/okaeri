@@ -1,6 +1,6 @@
 import { createMlxAudioTTSProvider } from "@charivo/server/mlx-audio";
 import { NextResponse, type NextRequest } from "next/server";
-import { LOCAL_LANGUAGE, LOCAL_VOICE } from "../../../character";
+import { getCharacter } from "../../../character";
 import { refuseCaller } from "../caller-check";
 import {
   CHAT_REPLY_MAX_CHARS,
@@ -9,10 +9,12 @@ import {
 
 // The server `pnpm tts` starts, at the provider's default address. The request
 // has no model field to read, so a caller cannot make it load another model.
-const provider = createMlxAudioTTSProvider({
-  defaultVoice: LOCAL_VOICE,
-  language: LOCAL_LANGUAGE,
-});
+let provider: ReturnType<typeof createMlxAudioTTSProvider> | undefined;
+function localVoice() {
+  const { voice, language } = getCharacter().localVoice;
+  provider ??= createMlxAudioTTSProvider({ defaultVoice: voice, language });
+  return provider;
+}
 
 export async function POST(request: NextRequest) {
   const refusal = refuseCaller(request);
@@ -52,7 +54,7 @@ export async function POST(request: NextRequest) {
 
   try {
     // Stopping the line in the browser stops the synthesis too.
-    const speech = await provider.generateSpeechStream(
+    const speech = await localVoice().generateSpeechStream(
       text,
       { instructions },
       request.signal,

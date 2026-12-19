@@ -18,7 +18,7 @@ import { MAX_HISTORY_TURNS } from "../src/app/api/chat-limits";
 import type { LLMConfig } from "../src/app/api/llm-config";
 import { boundReply } from "../src/app/api/reply-budget";
 import { heardLine } from "../src/app/lib/server-reports";
-import { CHARACTER } from "../src/character";
+import { getCharacter } from "../src/character";
 import type { ChatInput, Timers } from "../src/conversation/conversations";
 import { formatLocalTime } from "../src/llm/reply-json";
 import {
@@ -251,7 +251,7 @@ function headlessBrain(
     { maxHistoryTurns: MAX_HISTORY_TURNS },
   );
   const brain = createCascadeBrain(llm);
-  createCharivo({ brain, character: CHARACTER });
+  createCharivo({ brain, character: getCharacter().character });
   return brain;
 }
 

@@ -1,40 +1,213 @@
-// The character: everything that makes her this one and not another. She is a
-// placeholder until she is designed (docs/plan.md 1); to change her, edit this
-// file and run `pnpm test`. Nothing outside this file names her or holds her
-// settings.
+// The character: everything that makes her this one and not another, read
+// from a folder under `characters/` (docs/plan.md 1). `OKAERI_CHARACTER`
+// names the folder, `okaeri` by default; characters/README.md says what goes
+// in it. Server-only: the page hands the browser what it needs.
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+
 import type { Character } from "@charivo/core";
 
-// ---- Who she is ------------------------------------------------------------
+import {
+  SYSTEM_MESSAGE_RESERVE_CHARS,
+  TTS_INSTRUCTIONS_MAX_CHARS,
+} from "./app/api/chat-limits";
 
-// `id` is the memory's characterId: it stays when the placeholder is replaced,
-// so what she remembers carries over to whoever she becomes.
-export const CHARACTER: Character = {
-  id: "okaeri",
-  name: "Kaeri",
-  description:
-    "Kaeri, a companion who lives in this app and remembers the person who talks to her",
-  personality:
-    "Warm, easygoing and a little teasing, like a close friend who is glad you came back. She talks in short, natural lines, the way people speak, not the way they write, and never lists things. She speaks casual Korean (반말) unless the user writes in another language.",
-  // No voiceId. The local TTS route uses LOCAL_VOICE below, and the Web Speech
-  // player would match it against the browser's voice names, which differ per
-  // browser and OS, so there the browser's default voice speaks.
-  voice: {
-    volume: 0.8,
-    instructions: "Warm, relaxed and conversational.",
-  },
-};
+export const CHARACTERS_DIR = join(process.cwd(), "characters");
+export const DEFAULT_CHARACTER = "okaeri";
 
-// ---- How she sounds --------------------------------------------------------
+export interface CharacterConfig {
+  /**
+   * What Charivo is given. Its `id` is the folder's name and the memory's
+   * characterId, so a character edited in place keeps what it remembers.
+   */
+  character: Character;
+  /**
+   * The local voice (`pnpm tts`) and the language it speaks, by the names
+   * Qwen3-TTS CustomVoice knows them under; its model card lists them.
+   */
+  localVoice: { voice: string; language: string };
+  /** The model file's path on disk; `/api/character/model` serves it. */
+  modelPath: string;
+}
 
-// The local voice (`pnpm tts`) and the language it speaks, by the names
-// Qwen3-TTS CustomVoice knows them under; its model card lists them. `pnpm test`
-// cannot check them.
-export const LOCAL_VOICE = "serena";
-export const LOCAL_LANGUAGE = "korean";
+const ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const KEYS = new Set([
+  "name",
+  "description",
+  "personality",
+  "voice",
+  "localVoice",
+  "model",
+]);
+const VOICE_KEYS = new Set(["rate", "pitch", "volume", "instructions"]);
+/** Short enough for the screens' lines and the system message's headroom. */
+const MAX_NAME_CHARS = 64;
+/** What Charivo writes around the persona takes the rest of the share. */
+const MAX_PERSONA_CHARS = SYSTEM_MESSAGE_RESERVE_CHARS - 1_000;
 
-// ---- How she looks ---------------------------------------------------------
+/** A character folder that can't be used; the message names what's wrong. */
+export class CharacterError extends Error {
+  override name = "CharacterError";
+}
 
-// Twin, the Iki web demo's twin-tails model (a bust, drawn and rigged with Iki:
-// https://github.com/zeikar/iki), copied from ikiru's public/iki, which holds
-// Charivo's examples/web model. A stand-in until she has a model of her own.
-export const MODEL_PATH = "/iki/hero.iki";
+const CHARACTER_KEY = Symbol.for("okaeri.character");
+
+/**
+ * The app's character: the one `OKAERI_CHARACTER` named when it was first
+ * asked for, for the life of the process. The dev server reloads `.env*` as
+ * it runs, and her page, her voice and her memory's scope must not part ways
+ * when it does; a changed folder or setting applies after a restart. A
+ * folder that failed to load is read again next time, so fixing it is
+ * enough.
+ */
+export function getCharacter(): CharacterConfig {
+  const holder = globalThis as { [CHARACTER_KEY]?: CharacterConfig };
+  holder[CHARACTER_KEY] ??= loadCharacter();
+  return holder[CHARACTER_KEY];
+}
+
+/** Reads and checks the character `OKAERI_CHARACTER` names in `env`. */
+export function loadCharacter(
+  env: Record<string, string | undefined> = process.env,
+  dir: string = CHARACTERS_DIR,
+): CharacterConfig {
+  const id = env.OKAERI_CHARACTER?.trim() || DEFAULT_CHARACTER;
+  if (!ID.test(id)) {
+    throw new CharacterError(
+      `OKAERI_CHARACTER must be a folder name of lowercase letters, digits, - and _, not "${id}"`,
+    );
+  }
+  return readCharacter(dir, id);
+}
+
+function readCharacter(dir: string, id: string): CharacterConfig {
+  const folder = join(dir, id);
+  const file = join(folder, "character.json");
+  const where = `characters/${id}/character.json`;
+  if (!existsSync(file)) {
+    throw new CharacterError(`${where} doesn't exist`);
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(file, "utf8"));
+  } catch (error) {
+    throw new CharacterError(
+      `${where} isn't valid JSON: ${error instanceof Error ? error.message : error}`,
+    );
+  }
+  const fail = (message: string): never => {
+    throw new CharacterError(`${where}: ${message}`);
+  };
+  if (!isObject(raw)) return fail("must be an object");
+  for (const k of Object.keys(raw)) {
+    if (!KEYS.has(k)) fail(`unknown field "${k}"`);
+  }
+
+  const name = text(raw.name);
+  if (!name || name.length > MAX_NAME_CHARS) {
+    fail(
+      `"name" must be a non-empty string of at most ${MAX_NAME_CHARS} characters`,
+    );
+  }
+  const description = optionalText(raw.description, "description", fail);
+  const personality = optionalText(raw.personality, "personality", fail);
+  if (
+    (description ?? "").length + (personality ?? "").length >
+    MAX_PERSONA_CHARS
+  ) {
+    fail(
+      `"description" and "personality" together must be at most ${MAX_PERSONA_CHARS} characters`,
+    );
+  }
+
+  let voice: Character["voice"];
+  if (raw.voice !== undefined) {
+    if (!isObject(raw.voice)) fail('"voice" must be an object');
+    const v = raw.voice as Record<string, unknown>;
+    for (const k of Object.keys(v)) {
+      if (!VOICE_KEYS.has(k)) fail(`unknown field "voice.${k}"`);
+    }
+    for (const k of ["rate", "pitch", "volume"] as const) {
+      if (
+        v[k] !== undefined &&
+        (typeof v[k] !== "number" || !Number.isFinite(v[k]) || v[k] < 0)
+      ) {
+        fail(`"voice.${k}" must be a number of at least 0`);
+      }
+    }
+    if (typeof v.volume === "number" && v.volume > 1) {
+      fail('"voice.volume" must be at most 1');
+    }
+    const instructions = optionalText(
+      v.instructions,
+      "voice.instructions",
+      fail,
+    );
+    if ((instructions ?? "").length > TTS_INSTRUCTIONS_MAX_CHARS) {
+      fail(
+        `"voice.instructions" must be at most ${TTS_INSTRUCTIONS_MAX_CHARS} characters`,
+      );
+    }
+    // No voiceId: the Web Speech player matches it against the browser's
+    // voice names, which differ per browser and OS, and the local voice is
+    // `localVoice`.
+    voice = {
+      rate: v.rate as number | undefined,
+      pitch: v.pitch as number | undefined,
+      volume: v.volume as number | undefined,
+      instructions,
+    };
+  }
+
+  if (!isObject(raw.localVoice)) {
+    fail('"localVoice" must be an object with "voice" and "language"');
+  }
+  const local = raw.localVoice as Record<string, unknown>;
+  const localVoice = {
+    voice: text(local.voice),
+    language: text(local.language),
+  };
+  if (!localVoice.voice || !localVoice.language) {
+    fail(
+      '"localVoice.voice" and "localVoice.language" must be non-empty strings',
+    );
+  }
+
+  const model = text(raw.model);
+  if (
+    !model ||
+    model.includes("/") ||
+    model.includes("\\") ||
+    model.startsWith(".")
+  ) {
+    fail('"model" must be the name of a file in the folder');
+  }
+  const modelPath = join(folder, model);
+  if (!existsSync(modelPath) || !statSync(modelPath).isFile()) {
+    fail(`its model "${model}" isn't a file in the folder`);
+  }
+
+  return {
+    character: { id, name, description, personality, voice },
+    localVoice,
+    modelPath,
+  };
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function optionalText(
+  value: unknown,
+  field: string,
+  fail: (message: string) => never,
+): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") fail(`"${field}" must be a string`);
+  return (value as string).trim() || undefined;
+}

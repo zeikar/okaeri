@@ -1,0 +1,50 @@
+# Characters
+
+A character is one folder here. `OKAERI_CHARACTER` names the folder the app
+uses, `okaeri` by default. The folder's name is her id: it must be lowercase
+letters, digits, `-` and `_`, and what she remembers is kept under it. Rename
+the folder and she starts over; edit it in place and she keeps her memory.
+The server reads her once, so an edit to `character.json` or a changed
+`OKAERI_CHARACTER` shows after a restart; a model file edited in place shows
+on the next load.
+
+```
+characters/
+  okaeri/
+    character.json
+    model.iki
+```
+
+## character.json
+
+```json
+{
+  "name": "Kaeri",
+  "description": "Kaeri, a companion who lives in this app and remembers the person who talks to her",
+  "personality": "Warm, easygoing and a little teasing, ...",
+  "voice": { "volume": 0.8, "instructions": "Warm, relaxed and conversational." },
+  "localVoice": { "voice": "serena", "language": "korean" },
+  "model": "model.iki"
+}
+```
+
+| Field                 | Required | What it is                                                                                                                                                                 |
+| --------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                | yes      | Her name, at most 64 characters. The app's screens call her by it.                                                                                                                                |
+| `description`         | no       | Who she is, in a line.                                                                                                                                                     |
+| `personality`         | no       | How she talks and behaves, including the language she speaks by default. `description` and `personality` together are at most 5000 characters.                           |
+| `voice.volume`        | no       | 0 to 1.                                                                                                                                                                    |
+| `voice.rate`, `pitch` | no       | For the browser's Web Speech voice.                                                                                                                                        |
+| `voice.instructions`  | no       | Her speaking style, sent to a voice that takes one (at most 300 characters).                                                                                               |
+| `localVoice`          | yes      | The local voice `pnpm tts` speaks with, `voice` and `language`, by the names Qwen3-TTS CustomVoice knows them under; its model card lists them.                            |
+| `model`               | yes      | The file in this folder that is her model: an [Iki](https://github.com/zeikar/iki) model (`.iki`).                                                                         |
+
+An unknown field is an error, so a typo doesn't go unnoticed: the page fails
+to load, and the server's log says what is wrong with the file.
+
+## okaeri
+
+Kaeri is a placeholder until she is designed. Her model is Twin, the Iki web
+demo's twin-tails bust, drawn and rigged with Iki, from
+[ikiru](https://github.com/zeikar/ikiru)'s `public/iki`, which holds
+Charivo's `examples/web` model.

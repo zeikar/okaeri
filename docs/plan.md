@@ -9,9 +9,12 @@ does when you come in (おかえり, "welcome back"), in her own words.
 
 It makes no claim of real consciousness or feelings. The character is a new
 one, not ikiru's Ikumi. Until she is designed, develop with a placeholder Iki
-character, and keep everything about her in one file, as ikiru's
-`src/character.ts` does. Her `characterId` is fixed now and doesn't change
-when the placeholder is replaced, so memory carries over.
+character. Everything about a character is one folder under `characters/`, a
+`character.json` and its model, which `OKAERI_CHARACTER` picks (`okaeri` by
+default), so one can be swapped in without touching code. The folder's name
+is her `characterId`: the placeholder is replaced in place, in
+`characters/okaeri/`, so memory carries over, and another character
+remembers on its own.
 
 ## 2. Starting point: don't build what exists
 
@@ -109,8 +112,8 @@ the machine on its own (analytics, CDN fetches).
 - **A gap in Charivo is fixed in Charivo and released,** not worked around
   here. While developing, link the local checkout.
 - **Local only.** Servers bind to 127.0.0.1, and every route requires ikiru's
-  caller check (with a variant for GET and bodiless requests, which it refuses
-  today) and a loopback Host header, since any page in the browser can reach
+  caller check (a GET variant, Host and Origin only, serves the character's
+  model) and a loopback Host header, since any page in the browser can reach
   loopback. The database file lives in `.data/` (gitignored), with its
   schema version in `user_version`.
 - **One client at a time.** The open tab holds a lease it renews every few

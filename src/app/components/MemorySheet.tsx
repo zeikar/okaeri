@@ -18,9 +18,12 @@ import { MAX_ITEM_CHARS, type MemoryView } from "../lib/memory-view";
  * is out of her next line.
  */
 export function MemorySheet({
+  name,
   open,
   onClose,
 }: {
+  /** The character's name: the sheet speaks of her by it, not a pronoun. */
+  name: string;
   open: boolean;
   onClose: () => void;
 }) {
@@ -85,7 +88,7 @@ export function MemorySheet({
         ref={sheetRef}
         role="dialog"
         aria-modal="true"
-        aria-label="What she remembers"
+        aria-label={`What ${name} remembers`}
         tabIndex={-1}
         inert={!open}
         className={`absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col break-keep bg-white shadow-[-8px_0_24px_-12px_rgba(41,37,36,0.18)] outline-none transition-transform duration-300 ease-out motion-reduce:transition-none ${
@@ -94,7 +97,7 @@ export function MemorySheet({
       >
         <header className="flex items-center justify-between border-b border-stone-200 px-6 py-5">
           <h2 className="text-lg font-semibold text-stone-800">
-            What she remembers
+            What {name} remembers
           </h2>
           <button
             type="button"
@@ -129,7 +132,13 @@ export function MemorySheet({
           ) : (
             // A fresh one per opening, so a half-done confirm doesn't wait
             // for the next.
-            <Contents key={opens} memory={memory} busy={busy} change={change} />
+            <Contents
+              key={opens}
+              name={name}
+              memory={memory}
+              busy={busy}
+              change={change}
+            />
           )}
         </div>
       </div>
@@ -138,10 +147,12 @@ export function MemorySheet({
 }
 
 function Contents({
+  name,
   memory,
   busy,
   change,
 }: {
+  name: string;
   memory: MemoryView;
   busy: boolean;
   change: (next: MemoryChange) => Promise<boolean>;
@@ -191,7 +202,7 @@ function Contents({
         title="About you"
         empty={
           memory.items.length === 0
-            ? "What she picks up about you shows here once a conversation ends."
+            ? `What ${name} picks up about you shows here once a conversation ends.`
             : null
         }
       >
@@ -224,8 +235,8 @@ function Contents({
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           maxLength={MAX_ITEM_CHARS}
-          placeholder="Add something she should know"
-          aria-label="Add something she should know"
+          placeholder={`Add something ${name} should know`}
+          aria-label={`Add something ${name} should know`}
           className="min-w-0 flex-1 rounded-full border border-stone-300 px-4 py-2 text-[14px] text-stone-800 placeholder:text-stone-400 focus:border-stone-500 focus:outline-none"
         />
         <button
@@ -241,7 +252,7 @@ function Contents({
         title="Open threads"
         empty={
           memory.threads.length === 0
-            ? "Things you mention that aren't settled yet, like an interview coming up, show here. She asks about them later."
+            ? `Things you mention that aren't settled yet, like an interview coming up, show here. ${name} asks about them later.`
             : null
         }
       >
@@ -261,10 +272,10 @@ function Contents({
       </Section>
 
       <Section
-        title="What you asked of her"
+        title={`What you asked of ${name}`}
         empty={
           memory.requests.length === 0
-            ? "When you ask her to keep doing something, like calling you by a name, it shows here."
+            ? `When you ask ${name} to keep doing something, like calling you by a name, it shows here.`
             : null
         }
       >
@@ -286,7 +297,7 @@ function Contents({
         title="Conversations"
         empty={
           memory.sessions.length === 0
-            ? "Your conversations with her are kept here, each with its summary."
+            ? `Your conversations with ${name} are kept here, each with its summary.`
             : null
         }
       >
