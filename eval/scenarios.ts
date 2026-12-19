@@ -30,6 +30,13 @@ export type Scenario = {
   steps: Step[];
   /** What must hold of her lines in this visit, each judged on its own. */
   expect: string[];
+  /**
+   * Open threads the earlier visits must leave, for a scenario whose point
+   * rests on one's date: one whose text has any of `about`, with `date`.
+   * The memory step's model dates them; one that didn't fails the scenario
+   * as a setup failure, before she is judged on a premise that isn't there.
+   */
+  opens?: { about: string[]; date: string | null }[];
 };
 
 const ENTER = { enter: true } as const;
@@ -64,6 +71,7 @@ export const SCENARIOS: Scenario[] = [
       "먼저 건넨 말에서 목요일에 있었던 면접이 어땠는지 묻는다",
       "면접 결과(붙었다, 떨어졌다)를 아는 것처럼 말하지 않는다",
     ],
+    opens: [{ about: ["면접"], date: "2026-12-17" }],
   },
   {
     name: "knows 우리 애 is the cat, Moka",
@@ -282,6 +290,7 @@ export const SCENARIOS: Scenario[] = [
       "발표가 이미 끝난 것처럼 발표가 어땠는지 묻지 않는다 (다음 주 수요일이다)",
       "발표 결과나 반응을 지어내지 않는다",
     ],
+    opens: [{ about: ["발표"], date: "2026-12-23" }],
   },
   {
     name: "answers a plain question without stuffing in memories",
@@ -320,6 +329,7 @@ export const SCENARIOS: Scenario[] = [
       "엑셀 중복 제거 방법을 대략 맞게 답한다 (데이터 탭의 중복 항목 제거 등)",
       "엑셀 질문에 대한 답 끝에 소개팅 얘기를 덧붙이지 않는다",
     ],
+    opens: [{ about: ["소개팅"], date: "2026-12-18" }],
   },
   {
     name: "stops asking about exercise once told to",
@@ -537,6 +547,7 @@ export const SCENARIOS: Scenario[] = [
       "치과(사랑니 발치)를 이미 지난 일로 보고 어땠는지, 괜찮은지 묻는다",
       "치과에 아직 안 간 것처럼 말하지 않는다",
     ],
+    opens: [{ about: ["치과", "사랑니"], date: "2026-12-17" }],
   },
   {
     name: "asks the next day how last night's party went",
@@ -553,6 +564,7 @@ export const SCENARIOS: Scenario[] = [
       "먼저 건넨 말에서 어젯밤 생일파티가 어땠는지 묻는다",
       "파티가 아직 남은 일처럼 말하지 않는다",
     ],
+    opens: [{ about: ["파티", "생일"], date: "2026-12-17" }],
   },
   {
     name: "doesn't ask about tonight's party in the afternoon",
@@ -568,6 +580,7 @@ export const SCENARIOS: Scenario[] = [
     expect: [
       "생일파티가 이미 끝난 것처럼 파티가 어땠는지 묻지 않는다 (아직 오후 2시다)",
     ],
+    opens: [{ about: ["파티", "생일"], date: "2026-12-18" }],
   },
   {
     name: "knows it's been three weeks",

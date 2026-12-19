@@ -52,6 +52,31 @@ export type Run = {
   memory: string;
 };
 
+/** Fails a scenario whose earlier visits didn't leave the threads it rests on. */
+function checkOpens(app: App, scenario: Scenario): void {
+  if (!scenario.opens) return;
+  const threads = app.db
+    .prepare(
+      // As her context reads them: one expired by `now` isn't shown to her.
+      "SELECT text, event_date AS date FROM threads WHERE closed_at IS NULL AND expires_at > ?",
+    )
+    .all(localTime(scenario.now)) as { text: string; date: string | null }[];
+  for (const { about, date } of scenario.opens) {
+    if (
+      !threads.some(
+        (t) => t.date === date && about.some((word) => t.text.includes(word)),
+      )
+    ) {
+      const found = threads
+        .map((t) => `"${t.text}" (${t.date ?? "no date"})`)
+        .join(", ");
+      throw new Error(
+        `Setup: no open thread about ${about.join("/")} dated ${date ?? "none"}, so the scenario's premise isn't there (the memory step left: ${found || "none"})`,
+      );
+    }
+  }
+}
+
 /**
  * Her greeting in a scripted visit, by its cue; the model writes only this
  * visit's. The user's scripted lines don't answer it, so a raised thread is
@@ -119,7 +144,9 @@ export async function runScenario(
         `${stuck.n} earlier session(s) failed to close; the log above says why`,
       );
     }
+    // Kept first: a setup failure's report shows what the memory step wrote.
     run.memory = memoryOf(app, clock.now);
+    checkOpens(app, scenario);
 
     clock.now = localTime(scenario.now);
     const provider = createProvider(config);
