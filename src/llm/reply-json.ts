@@ -1,6 +1,6 @@
 /**
  * Reading JSON out of a model's reply, defensively: local models have no
- * guaranteed JSON mode (docs/plan.md 4.2), and wrap it in reasoning, a code
+ * guaranteed JSON mode (docs/design.md 4.2), and wrap it in reasoning, a code
  * fence or prose.
  */
 

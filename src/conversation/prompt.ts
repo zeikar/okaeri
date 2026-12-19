@@ -1,5 +1,5 @@
 /**
- * The prompt the chat route sends (docs/plan.md 3, 4.1): the browser's
+ * The prompt the chat route sends (docs/design.md 3, 4.1): the browser's
  * messages, with her context added to its system message, her situation in
  * a system message just before the input, and the history cut to what the
  * context doesn't already cover and to the model's size.

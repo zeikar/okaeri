@@ -1,4 +1,4 @@
-// What the browser tells the server about the conversation (docs/plan.md
+// What the browser tells the server about the conversation (docs/design.md
 // 4.1): how each turn settled, and when a visit starts and ends. The server
 // keeps the transcript; the browser only reports what it saw.
 import type { BrainTurnResult } from "@charivo/core";
@@ -40,7 +40,7 @@ export function reportSettled(
 }
 
 /**
- * Takes the lease for this tab (docs/plan.md 3), from another tab with
+ * Takes the lease for this tab (docs/design.md 3), from another tab with
  * `takeOver`, or renews it. Returns whether this tab holds it.
  */
 export async function claimLease(
@@ -54,7 +54,7 @@ export async function claimLease(
 }
 
 /**
- * A moment she might speak first (docs/plan.md 4.3): the entry, which also
+ * A moment she might speak first (docs/design.md 4.3): the entry, which also
  * closes a session an earlier tab left open; the tab visible again after a
  * while; a silence. Returns her cue, or null when she stays quiet.
  */
@@ -72,7 +72,7 @@ export async function reportLeaving(tab: string): Promise<void> {
   await post("/api/visit", { tab, event: "leave" });
 }
 
-/** The server serves another tab now (docs/plan.md 3): this one lost the lease. */
+/** The server serves another tab now (docs/design.md 3): this one lost the lease. */
 export class OpenElsewhereError extends Error {
   constructor() {
     super("She is open in another tab");

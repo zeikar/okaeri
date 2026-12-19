@@ -1,6 +1,6 @@
 /**
  * How the model's context is shared out among the calls that close a session
- * (docs/plan.md 4.1: inputs are cut to fit the configured context size).
+ * (docs/design.md 4.1: inputs are cut to fit the configured context size).
  * Estimates, from the shared token estimator, so each keeps some slack.
  */
 

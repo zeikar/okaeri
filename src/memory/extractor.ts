@@ -1,5 +1,5 @@
 /**
- * What our `Memory` asks of a fact extractor (docs/plan.md 4.2), and the check
+ * What our `Memory` asks of a fact extractor (docs/design.md 4.2), and the check
  * every reply goes through before anything is written. The extractor is one
  * LLM call per chunk in production and a scripted fake in tests.
  */

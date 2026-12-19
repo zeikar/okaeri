@@ -160,7 +160,7 @@ describe("the memory screen", () => {
     await deleteConversation(app, "s");
     expect(forget).toHaveBeenCalledWith("s");
     const [session] = (await readMemory(app)).sessions;
-    // Its summary stays until it is deleted too (docs/plan.md 4.5).
+    // Its summary stays until it is deleted too (docs/design.md 4.5).
     expect(session).toMatchObject({ status: "done", lines: 0, summary: "S" });
   });
 

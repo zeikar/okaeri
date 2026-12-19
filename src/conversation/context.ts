@@ -1,5 +1,5 @@
 /**
- * What the chat route adds to the prompt on every request (docs/plan.md 3):
+ * What the chat route adds to the prompt on every request (docs/design.md 3):
  * what she remembers, the last conversations' summaries, the open threads
  * and the user's standing requests, then the time and how long it has been.
  * Read fresh each time, so a deletion applies from the next line.

@@ -1,5 +1,5 @@
 /**
- * Step 2 of a session's close (docs/plan.md 4.1): memory, then the summary
+ * Step 2 of a session's close (docs/design.md 4.1): memory, then the summary
  * and threads, retried until done. Server-only.
  *
  * Not one transaction: each ingested chunk stays committed, and a retry picks

@@ -30,7 +30,7 @@ import { readLocation, WeatherSource } from "./weather";
 /** The database file, in the gitignored `.data/` folder. */
 const DATABASE_PATH = join(process.cwd(), ".data", "okaeri.db");
 
-/** N in docs/plan.md 4.1: a session ends this long after its last user line. */
+/** N in docs/design.md 4.1: a session ends this long after its last user line. */
 export const SESSION_IDLE_MS = 30 * 60_000;
 /** How long a close still running may hold her greeting at entry (4.3). */
 export const ENTRY_CLOSE_WAIT_MS = 10_000;
@@ -40,7 +40,7 @@ export const ENTRY_CLOSE_WAIT_MS = 10_000;
 export type App = {
   db: DatabaseSync;
   scope: MemoryScope;
-  /** The one clock: tests drive time through it (docs/plan.md 5). */
+  /** The one clock: tests drive time through it (docs/design.md 3). */
   now: () => number;
   memory: Memory;
   conversations: Conversations;

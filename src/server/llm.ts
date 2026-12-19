@@ -1,5 +1,5 @@
 /**
- * The app's LLM, on the one config every call uses (docs/plan.md 3).
+ * The app's LLM, on the one config every call uses (docs/design.md 3).
  * Server-only.
  */
 import type { LLMProvider, LLMUsage } from "@charivo/core";

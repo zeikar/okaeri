@@ -1,5 +1,5 @@
 /**
- * What the memory screen shows (docs/plan.md 4.5), as `/api/memory` sends
+ * What the memory screen shows (docs/design.md 4.5), as `/api/memory` sends
  * it; shared by the route and the browser.
  */
 

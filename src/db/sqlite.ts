@@ -2,7 +2,7 @@
  * The database file and its schema. Server-only.
  *
  * The app's tables are versioned with `PRAGMA user_version`. A `Memory`
- * backend creates its own tables (docs/plan.md 3: memory is swappable), so
+ * backend creates its own tables (docs/design.md 3: memory is swappable), so
  * they are not in this schema.
  */
 import { mkdirSync } from "node:fs";
@@ -141,7 +141,7 @@ const SCHEMA_V2 = `
     ON standing_requests (user_id, character_id, withdrawn_at);
 `;
 
-// Whether she may speak first, set on the memory screen (docs/plan.md 4.3).
+// Whether she may speak first, set on the memory screen (docs/design.md 4.3).
 const SCHEMA_V3 = `
   ALTER TABLE relationship ADD COLUMN speak_first INTEGER NOT NULL DEFAULT 1;
 `;

@@ -80,7 +80,7 @@ export function useCompanion({
   const [error, setError] = useState<string | null>(null);
   const [visible, setVisible] = useState(true);
   const [elsewhere, setElsewhere] = useState(false);
-  // This tab's id for the lease (docs/plan.md 3): one tab talks to her.
+  // This tab's id for the lease (docs/design.md 3): one tab talks to her.
   const [tab] = useState(() => crypto.randomUUID());
   // Bumped after a silence tick, so the next one is armed.
   const [silenceTicks, setSilenceTicks] = useState(0);
@@ -158,7 +158,7 @@ export function useCompanion({
 
         // Directions go at the default system role: the route speaks to
         // OpenAI, which keeps them in place (ikiru's `directionRole: "user"`
-        // was for Gemini, docs/plan.md 2).
+        // was for Gemini, docs/design.md 2).
         const llm = createLLMManager(
           createRemoteLLMClient({
             // The tab rides in the address: the client sends no headers.

@@ -1,5 +1,5 @@
 /**
- * The contract every `Memory` passes (docs/plan.md 4.2). Call it inside a
+ * The contract every `Memory` passes (docs/design.md 4.2). Call it inside a
  * `describe`. The factory's memory must remember each user line it ingests
  * as one item, so the tests can count.
  */

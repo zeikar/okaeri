@@ -1,5 +1,5 @@
 /**
- * Sessions and the turns kept in them (docs/plan.md 4.1). Server-only.
+ * Sessions and the turns kept in them (docs/design.md 4.1). Server-only.
  *
  * Only a user line opens a session. Her line is written when the browser
  * reports its turn settled and heard; the reply text comes from the chat

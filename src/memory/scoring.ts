@@ -1,6 +1,6 @@
 /**
  * Retrieval scoring, from Charivo's examples/companion: recency and
- * importance only. No keyword or vector relevance in the MVP (docs/plan.md
+ * importance only. No keyword or vector relevance in the MVP (docs/design.md
  * 4.2): there is no query at session start.
  */
 import { estimateTokens } from "./tokens";

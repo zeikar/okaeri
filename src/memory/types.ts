@@ -1,5 +1,5 @@
 /**
- * The memory seam (docs/plan.md 4.2). It sits at the level open-source memory
+ * The memory seam (docs/design.md 4.2). It sits at the level open-source memory
  * libraries work at (add a conversation, search, list, delete), so one of them
  * can be wrapped without adopting our fact model. Sessions, summaries, threads
  * and the relationship belong to the app, not to `Memory`.

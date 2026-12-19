@@ -26,7 +26,7 @@ const DELETABLE = {
 } as const;
 
 /**
- * The memory screen (docs/plan.md 4.5). A POST, so the full caller check
+ * The memory screen (docs/design.md 4.5). A POST, so the full caller check
  * covers reading too: what she remembers is the user's. Each
  * change answers with the screen's new contents.
  *

@@ -1,5 +1,5 @@
 /**
- * The one LLM config every call uses (docs/plan.md 3), read from the server's
+ * The one LLM config every call uses (docs/design.md 3), read from the server's
  * environment: OpenAI by default, or any OpenAI-compatible server, such as a
  * local model, when `OKAERI_LLM_BASE_URL` is set.
  */

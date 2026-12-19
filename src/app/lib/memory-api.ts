@@ -1,4 +1,4 @@
-/** The memory screen's calls to `/api/memory` (docs/plan.md 4.5). */
+/** The memory screen's calls to `/api/memory` (docs/design.md 4.5). */
 import type { MemoryView } from "./memory-view";
 
 export type MemoryChange =

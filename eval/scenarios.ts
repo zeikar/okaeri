@@ -1,5 +1,5 @@
 /**
- * The evaluation set (docs/plan.md 7, step 5): Korean scenarios scoring
+ * The evaluation set (docs/design.md 4.8): Korean scenarios scoring
  * whether she uses what she remembers when she should (`recall`), doesn't
  * when she shouldn't (`restraint`), invents nothing (`invention`), and keeps
  * time straight (`time`).

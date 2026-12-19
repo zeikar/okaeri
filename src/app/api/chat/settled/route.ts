@@ -10,7 +10,7 @@ const MAX_INPUT_ID_CHARS = 128;
 /**
  * The browser reports how a turn settled: `heard` when her line played (in
  * full, or cut after playback began) or its speech failed after her caption
- * showed it (docs/plan.md 4.1). The reply text is the one /api/chat kept.
+ * showed it (docs/design.md 4.1). The reply text is the one /api/chat kept.
  */
 export async function POST(request: NextRequest) {
   const refusal = refuseCaller(request);

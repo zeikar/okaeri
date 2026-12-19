@@ -12,7 +12,7 @@ import { changeMemory, type MemoryChange } from "../lib/memory-api";
 import { MAX_ITEM_CHARS, type MemoryView } from "../lib/memory-view";
 
 /**
- * The memory screen (docs/plan.md 4.5): a sheet over the stage, so opening
+ * The memory screen (docs/design.md 4.5): a sheet over the stage, so opening
  * it doesn't end the visit. Everything she is given from earlier
  * conversations is listed here, and each piece can be deleted; a deletion
  * is out of her next line.

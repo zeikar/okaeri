@@ -91,7 +91,7 @@ about 130 a run, so it is not part of `pnpm test`. The report, with what she
 remembered and was told for each line, goes to `.data/eval/`;
 `pnpm eval -t <name>` runs only the scenarios whose name matches.
 
-The design and what is left are in [docs/plan.md](./docs/plan.md).
+The design, and why it is so, is in [docs/design.md](./docs/design.md).
 
 ## Status
 

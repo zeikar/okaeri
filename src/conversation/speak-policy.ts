@@ -1,5 +1,5 @@
 /**
- * Whether she speaks first, and about what (docs/plan.md 4.3). Pure: the
+ * Whether she speaks first, and about what (docs/design.md 4.3). Pure: the
  * caller reads the state, passes it in, and acts on the decision. Rules
  * decide; the LLM is called only once they say speak.
  */

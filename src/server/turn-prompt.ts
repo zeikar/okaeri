@@ -1,5 +1,5 @@
 /**
- * The prompt for one of her lines (docs/plan.md 3, 4.1, 4.3): the browser's
+ * The prompt for one of her lines (docs/design.md 3, 4.1, 4.3): the browser's
  * messages with her context, her situation, and the history cut to what the
  * context doesn't already cover. The chat route and the evaluation set both
  * build it here. Server-only.

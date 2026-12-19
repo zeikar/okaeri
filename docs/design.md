@@ -1,4 +1,8 @@
-# okaeri: an AI companion who remembers
+# okaeri: how she works
+
+The design behind the code: what was decided and why. Comments in the code
+cite its sections (for example `docs/design.md 4.3`). Where this document and
+the code disagree, the code wins and this document is fixed.
 
 ## 1. Goal
 
@@ -8,8 +12,8 @@ the same one after a restart and after a model swap. The name is what she
 does when you come in (おかえり, "welcome back"), in her own words.
 
 It makes no claim of real consciousness or feelings. The character is a new
-one, not ikiru's Ikumi. Until she is designed, develop with a placeholder Iki
-character. Everything about a character is one folder under `characters/`, a
+one, not ikiru's Ikumi. Kaeri's model is a placeholder Iki character until
+she is designed. Everything about a character is one folder under `characters/`, a
 `character.json` and its model, which `OKAERI_CHARACTER` picks, so one can
 be swapped in without touching code. Two ship: Stella (`stella`, the
 default), who speaks English, and Kaeri (`okaeri`), who speaks Korean and is
@@ -17,16 +21,16 @@ the one the evaluation set is written for. The folder's name is her
 `characterId`: a character is replaced in place, in its folder, so memory
 carries over, and another character remembers on its own.
 
-## 2. Starting point: don't build what exists
+## 2. Where it came from: nothing built that existed
 
-Start from [ikiru](https://github.com/zeikar/ikiru)'s app shell: it is a
+It started from [ikiru](https://github.com/zeikar/ikiru)'s app shell: it is a
 standalone Next app on published `@charivo/*` packages, with the cascade brain
 (`useVtuberShow.ts`, `adapters/charivo-cascade-port.ts`), `@charivo/render-iki`,
 a Start button that unlocks audio, and a loopback caller check
 (`api/caller-check.ts`). Charivo's `examples/companion` is a monorepo example
-(`workspace:*` dependencies, a shared tsconfig), so it is not copied whole.
+(`workspace:*` dependencies, a shared tsconfig), so it was not copied whole.
 
-From `examples/companion`, copy:
+From `examples/companion`, it took:
 
 - `src/memory/`: `MemoryFact` (without `embedding`, `kind`, invalidation and
   supersede links, since replaced facts are deleted), scored retrieval under a
@@ -37,8 +41,8 @@ From `examples/companion`, copy:
 - The memory screen's UI, with its data layer rewritten over API routes
 
 A SQLite store already existed: Charivo commit `9438a2f5` deleted
-`sqlite-memory-store.ts` (on `node:sqlite`) and its tests. Reuse its queries
-and tests from `9438a2f5^`, adapted to this plan's schema; leave out its
+`sqlite-memory-store.ts` (on `node:sqlite`) and its tests. Its queries and
+tests from `9438a2f5^` were reused, adapted to this schema, leaving out its
 embeddings, relationship fields, soft deletion, supersede links and schema
 migrations (there is no old database to migrate). Its `/api/memory` routes are
 not restored: they depend on `embedding.ts` and the old promotion. That commit
@@ -135,8 +139,12 @@ the machine on its own (analytics, CDN fetches).
   stops her line and covers her again, offering to take her back.
 - **Sulking and clinging are allowed as part of her personality,** derived
   from the time passed. In return, a setting turns off speaking first.
+- **One clock.** Tests run on a fake clock, injected timers and a mock LLM,
+  and none needs a paid API call. Nothing reads `Date.now()` or starts a raw
+  timer directly. The entry flow is checked in a real browser with autoplay
+  blocked.
 
-## 4. What the MVP builds
+## 4. How it works
 
 ### 4.1 Sessions and closing them
 
@@ -388,7 +396,7 @@ once both its lines and its summary are gone: the chat route still needs
 it, while the visit lasts, to know which lines in the browser's history
 were deleted.
 
-### 4.6 Charivo gaps, fixed first
+### 4.6 Charivo gaps, fixed in Charivo
 
 Status: the first three are fixed in `@charivo/core` 0.45 and
 `@charivo/llm` 0.18, and the fourth in core 0.46 and llm 0.19, which okaeri
@@ -415,33 +423,35 @@ than 30 seconds arrives, and an interrupt frees the server. Whether an aborted r
 also depends on the local server cancelling on disconnect; check it for the
 one used in development.
 
-## 5. Done when
+### 4.7 The scene and the weather
 
-1. **Memory**: talk about something → quit → restart → bring it up, and she
-   knows what was said. Also when the tab was closed mid-session.
-2. **Welcome back**: quit with an open thread → come back three days later
-   (fake clock) → at entry she knows how long it has been and asks about that
-   thread first. Also when the tab was closed right after talking, and when
-   the previous session's memory step failed: she still knows the time
-   passed.
-3. **Quiet**: left open and untouched, she makes no LLM calls except silence
-   remarks within their interval and unanswered cap, none while the tab is
-   hidden, and the close of the session the user left. Her remarks open no
-   session.
-4. **Interruption**: type while she is speaking → the line stops and she
-   answers the new input.
-5. **Control**: with speaking first turned off, she never starts. A deleted
-   memory item, summary or thread is in no later prompt, including later in
-   the same session.
-6. **Swappable**: switching the LLM between a hosted API and a local
-   OpenAI-compatible server is a config change. The `Memory` contract tests
-   pass against our implementation and the in-memory fake.
+She is in her room, not on a blank stage. The sky is drawn in code for the
+local hour (dawn, day, dusk, night, stars), her room is an optional image in
+her folder whose window panes are transparent, so that sky shows through, and
+the same hour tints the room, lights its lamp at night and dims her a little.
+A character without a room stands against the sky. With `OKAERI_LOCATION` set,
+the server reads the weather there from Open-Meteo, at most every 15 minutes
+while she is open, the location rounded to about a kilometre: dawn and dusk
+move to the sun's real hours, clouds grey the sky and dim the room, rain, snow
+and fog are drawn past the window, and her situation says the weather, to
+mention only when it fits. Unset, nothing leaves the machine and the sky is
+clear.
 
-Tests run on a fake clock, injected timers and a mock LLM. None needs a paid
-API call. Nothing reads `Date.now()` or starts a raw timer directly. The entry
-flow is also checked once in a real browser with autoplay blocked.
+### 4.8 The evaluation set
 
-## 6. Not building
+A few dozen Korean scenarios, for Kaeri, run against a real model, scoring
+whether she uses what she remembers when she should, doesn't when she
+shouldn't, invents nothing, and keeps time straight (how long it has been,
+what is past). It costs paid calls, so it runs only when asked, not with
+`pnpm test`. It is `pnpm eval` (`eval/`). Each scenario scripts earlier visits, both
+sides, and closes them through the real memory step on a fake clock; then the
+visit itself runs on the server's own code, with Charivo's brain headless in
+place of the browser, and a model judges each expectation. A model grading
+itself is lenient, so the judge can be another: any OpenAI-compatible server,
+or the Claude Code CLI for an account without an API key. Her own model is the
+default, so a run needs nothing more than the app does.
+
+## 5. Not building
 
 Each is decided separately if a real need shows up.
 
@@ -456,41 +466,3 @@ Each is decided separately if a real need shows up.
 - Real embeddings, a vector database, keyword search
 - Background running, notifications, a lifecycle state machine
 - Realtime voice, a native app, an inference server of its own
-
-## 7. How to work
-
-Read the code named in section 2 first. Where this document describes that
-code wrongly, the code wins; where it deliberately changes the code's
-behavior, this document wins. Order:
-
-1. Walking skeleton: ikiru's shell, the placeholder character, the entry
-   screen, a cascade conversation, and the 4.6 fixes in Charivo
-2. The restored SQLite store and `Memory` (4.2)
-3. Sessions and closing them (4.1), the prompt built in the chat route
-4. Speaking first (4.3)
-5. An evaluation set: a few dozen Korean scenarios run against a real model,
-   scoring whether she uses what she remembers when she should, doesn't when
-   she shouldn't, invents nothing, and keeps time straight (how long it has
-   been, what is past). It costs paid calls, so it runs only when asked, not
-   with `pnpm test`. It is `pnpm eval` (`eval/`). Each scenario scripts
-   earlier visits, both sides, and closes them through the real memory step
-   on a fake clock; then the visit itself runs on the server's own code, with
-   Charivo's brain headless in place of the browser, and a model judges each
-   expectation. A model grading itself is lenient, so the judge can be
-   another: any OpenAI-compatible server, or the Claude Code CLI for an
-   account without an API key. Her own model is the default, so a run needs
-   nothing more than the app does.
-6. The memory screen (4.5)
-7. The scene: she is in her room, not on a blank stage. The sky is drawn in
-   code for the local hour (dawn, day, dusk, night, stars), her room is an
-   optional image in her folder whose window panes are transparent, so that
-   sky shows through, and the same hour tints the room, lights its lamp at
-   night and dims her a little. A character without a room stands against
-   the sky. With `OKAERI_LOCATION` set, the server reads the weather there
-   from Open-Meteo, at most every 15 minutes while she is open, the location
-   rounded to about a kilometre: dawn and dusk move to the sun's real
-   hours, clouds grey the sky and dim the room, rain, snow and fog are drawn
-   past the window, and her situation says the weather, to mention only when
-   it fits. Unset, nothing leaves the machine and the sky is clear.
-
-Making the repo public and releasing a Charivo package need approval.

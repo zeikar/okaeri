@@ -1,7 +1,7 @@
 /**
  * Scores a run against its scenario's expectations, one verdict each. The
  * judge is her own model unless another is set: a model grading itself is
- * lenient (docs/plan.md 7, step 5).
+ * lenient (docs/design.md 4.8).
  */
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";

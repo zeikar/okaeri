@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
   const { messages, tools, input } = parsed.value;
-  // Without it the server can't tell her lines' turns apart (docs/plan.md 3).
+  // Without it the server can't tell her lines' turns apart (docs/design.md 3).
   if (!input) {
     return NextResponse.json({ error: "input is required" }, { status: 400 });
   }
@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
   let conversations;
   try {
     app = getApp();
-    // Only the tab holding the lease talks to her (docs/plan.md 3).
+    // Only the tab holding the lease talks to her (docs/design.md 3).
     if (!app.lease.keep(tab)) {
       return NextResponse.json(
         { error: "Open in another tab", elsewhere: true },

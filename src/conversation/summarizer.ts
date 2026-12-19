@@ -1,5 +1,5 @@
 /**
- * The close's summary call (docs/plan.md 4.1, step 2): one session's summary,
+ * The close's summary call (docs/design.md 4.1, step 2): one session's summary,
  * the threads it leaves open, which earlier threads it resolved, and the
  * standing requests the user made or took back. A long
  * session is summarized in parts first, and the call gets the part

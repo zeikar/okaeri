@@ -1,5 +1,5 @@
 /**
- * What the memory screen reads and changes (docs/plan.md 4.5): memory items,
+ * What the memory screen reads and changes (docs/design.md 4.5): memory items,
  * session summaries, open threads and standing requests, each deletable;
  * the kept conversations, deletable, with a retry for a stuck close; and
  * whether she speaks first. A deletion takes the record out of every later
@@ -13,7 +13,7 @@ import type { MemoryScope } from "../memory/types";
 import type { MemoryView } from "../app/lib/memory-view";
 import type { App } from "./app";
 
-/** `OKAERI_SPEAK_FIRST=off` (docs/plan.md 4.3). */
+/** `OKAERI_SPEAK_FIRST=off` (docs/design.md 4.3). */
 export function speakFirstLockedOff(): boolean {
   return process.env.OKAERI_SPEAK_FIRST?.trim().toLowerCase() === "off";
 }
@@ -126,7 +126,7 @@ export function deleteSummary(app: App, sessionId: string): void {
 }
 
 /**
- * Deletes a closed session's kept lines (docs/plan.md 4.1). Its memory step
+ * Deletes a closed session's kept lines (docs/design.md 4.1). Its memory step
  * is over: never retried, and a run in progress is stopped, its unfinished
  * results discarded. What it already wrote stays, as do the session's
  * summary, threads and requests, each deletable on its own. The session the

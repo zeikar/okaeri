@@ -1,6 +1,6 @@
 /**
  * `pnpm eval`: plays every scenario against the configured model and judges
- * her lines (docs/plan.md 7, step 5). Paid calls, so never part of
+ * her lines (docs/design.md 4.8). Paid calls, so never part of
  * `pnpm test`. Writes a report to `.data/eval/`; a failing scenario fails
  * its test, so `pnpm eval -t <name>` reruns one.
  */

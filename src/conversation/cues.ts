@@ -1,5 +1,5 @@
 // Stage directions the app gives her. Fixed text only: anything that came
-// from the user goes in her context, never in a cue (docs/plan.md 4.3). The
+// from the user goes in her context, never in a cue (docs/design.md 4.3). The
 // chat route knows a cue by its text, so each one is distinct.
 
 /** The first time she meets the user. */

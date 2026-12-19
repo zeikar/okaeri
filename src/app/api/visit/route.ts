@@ -6,7 +6,7 @@ import { tabIdOf } from "../../../server/lease";
 import { refuseCaller } from "../caller-check";
 
 /**
- * The browser's visit events (docs/plan.md 3, 4.1, 4.3), each from one tab.
+ * The browser's visit events (docs/design.md 3, 4.1, 4.3), each from one tab.
  *
  * - `claim`, at the entry, takes the lease (`takeOver` takes it from another
  *   tab) and answers whether this tab holds it; `renew`, every few seconds,

@@ -1,5 +1,5 @@
 // The character: everything that makes her this one and not another, read
-// from a folder under `characters/` (docs/plan.md 1). `OKAERI_CHARACTER`
+// from a folder under `characters/` (docs/design.md 1). `OKAERI_CHARACTER`
 // names the folder, `stella` by default; characters/README.md says what goes
 // in it. Server-only: the page hands the browser what it needs.
 import { existsSync, readFileSync, statSync } from "node:fs";

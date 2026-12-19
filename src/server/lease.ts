@@ -1,5 +1,5 @@
 /**
- * One tab at a time (docs/plan.md 3). The tab that entered holds the lease
+ * One tab at a time (docs/design.md 3). The tab that entered holds the lease
  * and renews it every few seconds; every conversation route serves only the
  * holder, so a second tab can't open or close a session, or make her speak,
  * behind the first one's back. A second tab is told she is open elsewhere

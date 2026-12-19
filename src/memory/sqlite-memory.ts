@@ -1,5 +1,5 @@
 /**
- * Our `Memory` (docs/plan.md 4.2) on `node:sqlite`, adapted from the store
+ * Our `Memory` (docs/design.md 4.2) on `node:sqlite`, adapted from the store
  * Charivo's examples/companion had before commit 9438a2f5: facts and an ingest
  * ledger, no embeddings, soft deletion, supersede links or migrations.
  * Server-only.
@@ -87,7 +87,7 @@ export class SqliteMemory implements Memory {
     this.contextTurns = options.contextTurns ?? 4;
     this.contextTokens = options.contextTokens ?? 500;
     // A deleted memory's text is overwritten, not left in free pages of the
-    // file (docs/plan.md 4.2: no hidden text stays behind).
+    // file (docs/design.md 4.2: no hidden text stays behind).
     this.db.exec("PRAGMA secure_delete = ON");
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS memory_facts (

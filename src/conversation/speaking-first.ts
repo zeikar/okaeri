@@ -1,5 +1,5 @@
 /**
- * Speaking first (docs/plan.md 4.3): at entry, when a tab comes back after
+ * Speaking first (docs/design.md 4.3): at entry, when a tab comes back after
  * a while, and after a silence. Server-only.
  *
  * The entry asks the policy; when it says speak, a close still running is

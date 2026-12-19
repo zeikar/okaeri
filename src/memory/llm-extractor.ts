@@ -1,5 +1,5 @@
 /**
- * The fact extractor as one LLM call per chunk (docs/plan.md 4.2). It decides
+ * The fact extractor as one LLM call per chunk (docs/design.md 4.2). It decides
  * add, update or retract itself, which replaces the companion example's
  * English-only retraction markers and hashed fake embeddings. Its reply is
  * parsed defensively: local models have no guaranteed JSON mode.
@@ -15,7 +15,7 @@ import {
 import type { Candidate, ExtractionInput, FactExtractor } from "./extractor";
 import type { Turn } from "./types";
 
-/** The app's LLM (docs/plan.md 3); a script in tests. */
+/** The app's LLM (docs/design.md 3); a script in tests. */
 export type ExtractorLLM = Pick<LLMProvider, "generateResponse">;
 
 /** The reply had no usable JSON; the pass writes nothing and is retried. */
