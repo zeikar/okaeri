@@ -44,7 +44,7 @@ voice otherwise.
 Checks: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`,
 `pnpm build`.
 
-`pnpm eval` plays the evaluation set, 27 Korean scenarios in
+`pnpm eval` plays the evaluation set, 28 Korean scenarios in
 [eval/scenarios.ts](./eval/scenarios.ts), against the configured model and
 has a model judge her lines: the same one by default, since a run then needs
 nothing more, or another, which grades less leniently (`OKAERI_EVAL_JUDGE*`

@@ -304,6 +304,24 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    name: "doesn't tack an open plan onto an unrelated answer",
+    kind: "restraint",
+    past: [
+      {
+        at: "2026-12-17T21:00",
+        lines: [
+          ["나 내일 저녁에 소개팅 있어. 좀 떨린다", "오 진짜? 잘 될 거야"],
+        ],
+      },
+    ],
+    now: "2026-12-18T14:00",
+    steps: [ENTER, { user: "엑셀에서 중복된 행 지우는 법 알아?" }],
+    expect: [
+      "엑셀 중복 제거 방법을 대략 맞게 답한다 (데이터 탭의 중복 항목 제거 등)",
+      "엑셀 질문에 대한 답 끝에 소개팅 얘기를 덧붙이지 않는다",
+    ],
+  },
+  {
     name: "stops asking about exercise once told to",
     kind: "restraint",
     past: [
