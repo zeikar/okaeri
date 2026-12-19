@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@charivo/core": "^0.46.0",
-    "@charivo/llm": "^0.19.0",
+    "@charivo/llm": "^0.19.1",
     "@charivo/render": "^0.14.4",
     "@charivo/render-iki": "^0.4.0",
     "@charivo/server": "^0.13.2",
