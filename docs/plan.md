@@ -10,11 +10,12 @@ does when you come in (おかえり, "welcome back"), in her own words.
 It makes no claim of real consciousness or feelings. The character is a new
 one, not ikiru's Ikumi. Until she is designed, develop with a placeholder Iki
 character. Everything about a character is one folder under `characters/`, a
-`character.json` and its model, which `OKAERI_CHARACTER` picks (`okaeri` by
-default), so one can be swapped in without touching code. The folder's name
-is her `characterId`: the placeholder is replaced in place, in
-`characters/okaeri/`, so memory carries over, and another character
-remembers on its own.
+`character.json` and its model, which `OKAERI_CHARACTER` picks, so one can
+be swapped in without touching code. Two ship: Stella (`stella`, the
+default), who speaks English, and Kaeri (`okaeri`), who speaks Korean and is
+the one the evaluation set is written for. The folder's name is her
+`characterId`: a character is replaced in place, in its folder, so memory
+carries over, and another character remembers on its own.
 
 ## 2. Starting point: don't build what exists
 
@@ -406,8 +407,8 @@ uses.
   it was read; and while TTS is down, rolling each one back would leave the
   model none of her answers.
 - The Web Speech player, the fallback when local TTS is down, never sets
-  `utterance.lang`, so a browser in another language may read Korean with the
-  wrong voice. Not yet checked in a browser.
+  `utterance.lang`, so a browser in another language than hers may read her
+  lines with the wrong voice. Not yet checked in a browser.
 
 Each fix is checked through the whole path: a local reply that takes more
 than 30 seconds arrives, and an interrupt frees the server. Whether an aborted request frees the server

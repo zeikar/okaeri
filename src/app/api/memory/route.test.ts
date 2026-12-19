@@ -66,7 +66,7 @@ describe("POST /api/memory", () => {
     holder
       .app!.db.prepare(
         `INSERT INTO sessions (id, user_id, character_id, started_at, last_user_at)
-         VALUES ('open', 'local', 'okaeri', ?, ?)`,
+         VALUES ('open', 'local', '${holder.app!.scope.characterId}', ?, ?)`,
       )
       .run(NOW, NOW);
     const response = await post({

@@ -20,7 +20,7 @@ describe("GET /api/character/model", () => {
     expect(response.status).toBe(200);
     const body = new Uint8Array(await response.arrayBuffer());
     const file = readFileSync(
-      join(process.cwd(), "characters", "okaeri", "model.iki"),
+      join(process.cwd(), "characters", "stella", "model.iki"),
     );
     expect(body.byteLength).toBe(file.byteLength);
   });

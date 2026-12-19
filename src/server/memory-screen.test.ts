@@ -38,7 +38,7 @@ function addSession(
     .prepare(
       `INSERT INTO sessions (id, user_id, character_id, started_at, last_user_at,
                              ended_at, summary, memory_done_at, memory_failures)
-       VALUES (?, ?, 'okaeri', ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, '${app.scope.characterId}', ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -67,7 +67,7 @@ function addThread(
   app.db
     .prepare(
       `INSERT INTO threads (id, user_id, character_id, text, event_date, expires_at, created_at, closed_at)
-       VALUES (?, 'local', 'okaeri', ?, '2026-12-17', ?, ?, ?)`,
+       VALUES (?, 'local', '${app.scope.characterId}', ?, '2026-12-17', ?, ?, ?)`,
     )
     .run(id, `thread ${id}`, expiresAt, NOW - HOUR, closedAt);
 }
@@ -76,7 +76,7 @@ function addRequest(id: string, withdrawnAt: number | null = null) {
   app.db
     .prepare(
       `INSERT INTO standing_requests (id, user_id, character_id, text, created_at, withdrawn_at)
-       VALUES (?, 'local', 'okaeri', ?, ?, ?)`,
+       VALUES (?, 'local', '${app.scope.characterId}', ?, ?, ?)`,
     )
     .run(id, `request ${id}`, NOW - HOUR, withdrawnAt);
 }

@@ -6,10 +6,23 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { CharacterError, DEFAULT_CHARACTER, loadCharacter } from "./character";
 
-describe("the shipped character", () => {
-  it("loads, with okaeri as its id so what she remembers stays hers", () => {
-    const { character, localVoice, modelPath } = loadCharacter({});
-    expect(DEFAULT_CHARACTER).toBe("okaeri");
+describe("the shipped characters", () => {
+  it("loads Stella, the English one, by default", () => {
+    const { character, language, localVoice, modelPath } = loadCharacter({});
+    expect(DEFAULT_CHARACTER).toBe("stella");
+    expect(character).toMatchObject({ id: "stella", name: "Stella" });
+    expect(modelPath.endsWith(join("characters", "stella", "model.iki"))).toBe(
+      true,
+    );
+    expect(language).toBe("en");
+    expect(localVoice.language).toBe("english");
+  });
+
+  it("loads Kaeri, with okaeri as her id so what she remembers stays hers", () => {
+    const { character, language, localVoice, modelPath } = loadCharacter({
+      OKAERI_CHARACTER: "okaeri",
+    });
+    expect(language).toBe("ko");
     expect(character.id).toBe("okaeri");
     expect(character.name.trim()).not.toBe("");
     expect(localVoice.voice).not.toBe("");
@@ -45,7 +58,8 @@ describe("loadCharacter", () => {
 
   it("reads the folder OKAERI_CHARACTER names, its name as the id", () => {
     write("mio", VALID);
-    const { character, localVoice, modelPath } = load("mio");
+    const { character, language, localVoice, modelPath } = load("mio");
+    expect(language).toBe("en"); // unset
     expect(character).toMatchObject({
       id: "mio",
       name: "Mio",
@@ -68,6 +82,7 @@ describe("loadCharacter", () => {
       ["missing", undefined, /doesn't exist/],
       ["badjson", "{", /isn't valid JSON/],
       ["noname", { ...VALID, name: " " }, /"name"/],
+      ["badlang", { ...VALID, language: "Korean" }, /"language"/],
       ["typo", { ...VALID, personalty: "x" }, /unknown field "personalty"/],
       ["loud", { ...VALID, voice: { volume: 2 } }, /voice.volume/],
       ["novoice", { ...VALID, localVoice: undefined }, /"localVoice"/],

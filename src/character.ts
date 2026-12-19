@@ -1,6 +1,6 @@
 // The character: everything that makes her this one and not another, read
 // from a folder under `characters/` (docs/plan.md 1). `OKAERI_CHARACTER`
-// names the folder, `okaeri` by default; characters/README.md says what goes
+// names the folder, `stella` by default; characters/README.md says what goes
 // in it. Server-only: the page hands the browser what it needs.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -13,9 +13,11 @@ import {
 } from "./app/api/chat-limits";
 
 export const CHARACTERS_DIR = join(process.cwd(), "characters");
-export const DEFAULT_CHARACTER = "okaeri";
+export const DEFAULT_CHARACTER = "stella";
 
 export interface CharacterConfig {
+  /** The language she speaks by default (BCP 47), for the page's `lang`. */
+  language: string;
   /**
    * What Charivo is given. Its `id` is the folder's name and the memory's
    * characterId, so a character edited in place keeps what it remembers.
@@ -31,8 +33,10 @@ export interface CharacterConfig {
 }
 
 const ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const LANGUAGE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 const KEYS = new Set([
   "name",
+  "language",
   "description",
   "personality",
   "voice",
@@ -108,6 +112,10 @@ function readCharacter(dir: string, id: string): CharacterConfig {
     fail(
       `"name" must be a non-empty string of at most ${MAX_NAME_CHARS} characters`,
     );
+  }
+  const language = optionalText(raw.language, "language", fail) ?? "en";
+  if (!LANGUAGE.test(language)) {
+    fail('"language" must be a language tag such as "en" or "ko"');
   }
   const description = optionalText(raw.description, "description", fail);
   const personality = optionalText(raw.personality, "personality", fail);
@@ -188,6 +196,7 @@ function readCharacter(dir: string, id: string): CharacterConfig {
   }
 
   return {
+    language,
     character: { id, name, description, personality, voice },
     localVoice,
     modelPath,

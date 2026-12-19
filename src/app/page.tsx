@@ -1,9 +1,7 @@
 import { getCharacter } from "../character";
 import { Companion } from "./components/Companion";
 
-// Not baked in at build: OKAERI_CHARACTER picks her when the server starts.
-export const dynamic = "force-dynamic";
-
+// Rendered per request, as the layout says: she isn't baked in at build.
 export default function Page() {
   return <Companion character={getCharacter().character} />;
 }

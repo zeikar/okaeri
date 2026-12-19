@@ -45,8 +45,8 @@ Checks: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`,
 `pnpm build`.
 
 `pnpm eval` plays the evaluation set, 28 Korean scenarios in
-[eval/scenarios.ts](./eval/scenarios.ts), against the configured model and
-has a model judge her lines: the same one by default, since a run then needs
+[eval/scenarios.ts](./eval/scenarios.ts), with Kaeri, against the configured
+model and has a model judge her lines: the same one by default, since a run then needs
 nothing more, or another, which grades less leniently (`OKAERI_EVAL_JUDGE*`
 in [.env.example](./.env.example)). It makes real calls, about 130 a run, so
 it is not part of `pnpm test`. The report, with what she remembered and was
@@ -56,9 +56,10 @@ the scenarios whose name matches.
 ## Characters
 
 She is a folder in [characters/](./characters/): a `character.json` with her
-name, persona and voice, and her model. Edit `characters/okaeri/` to change
-her, or add a folder of your own and set `OKAERI_CHARACTER` to its name; each
-character remembers on its own. [characters/README.md](./characters/README.md)
+name, persona and voice, and her model. Stella (`stella`, the default) speaks
+English; for Kaeri, who speaks Korean, set `OKAERI_CHARACTER=okaeri` in
+`.env.local`. Edit a folder to change her, or add one of your own and set
+`OKAERI_CHARACTER` to its name; each character remembers on its own. [characters/README.md](./characters/README.md)
 lists the fields.
 
 ## License
