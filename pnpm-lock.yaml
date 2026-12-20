@@ -18,8 +18,8 @@ importers:
         specifier: ^0.14.4
         version: 0.14.4
       '@charivo/render-iki':
-        specifier: ^0.4.0
-        version: 0.4.0
+        specifier: ^0.5.0
+        version: 0.5.0
       '@charivo/server':
         specifier: ^0.13.2
         version: 0.13.2(ws@8.23.3)
@@ -89,8 +89,8 @@ packages:
     resolution: {integrity: sha512-HA/bsqOtcEzaL1wA6nhH7tqjJ/XJdCrdZKwnmY9aZMTyxjKxzYcutWB09UTXvqoDnbYgPaye6zaM23/OHNA1Tg==}
     engines: {node: '>=22.0.0'}
 
-  '@charivo/render-iki@0.4.0':
-    resolution: {integrity: sha512-j0hyk1VmGfyMx/2ccLklximiGw3aYeVClUoNFEgw5eIXFiA+sY7wM1EFxvEZcvFwr6KA4e1RF0XMPzoAAz+aHw==}
+  '@charivo/render-iki@0.5.0':
+    resolution: {integrity: sha512-Oct4AnI1jryIU4aiP4jP9LUcy736f8gUpQiqfIbZMl8taxlrM+IMpo+Qv+sWnG0YT7seH/P7YoaJx/nsDfFbTA==}
 
   '@charivo/render@0.14.4':
     resolution: {integrity: sha512-ZHhGtcLDEmlL+AEXjbUxdTrPg5RHNR5d0T7K2lXKDNEb2HRkPgCBAaKor+lXDh89J76webRjUx1CcYtLrWzoLw==}
@@ -2603,7 +2603,7 @@ snapshots:
       - ws
       - zod
 
-  '@charivo/render-iki@0.4.0':
+  '@charivo/render-iki@0.5.0':
     dependencies:
       '@charivo/core': 0.46.0
       '@charivo/render': 0.14.4

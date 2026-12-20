@@ -131,6 +131,7 @@ export function Companion({
           name={character.name}
           disabled={!companion.entered || loading}
           onSend={companion.send}
+          onTyping={companion.setTyping}
         />
       </div>
 

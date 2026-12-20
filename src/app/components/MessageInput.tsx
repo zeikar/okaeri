@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { MAX_INPUT_CHARS } from "../api/chat-limits";
 
@@ -6,14 +6,27 @@ export function MessageInput({
   name,
   disabled,
   onSend,
+  onTyping,
 }: {
   /** Hers, for the placeholder. */
   name: string;
   disabled: boolean;
   onSend(text: string): void;
+  /** Whether the user is writing: a draft in the focused field. Stable. */
+  onTyping(typing: boolean): void;
 }) {
   const [draft, setDraft] = useState("");
+  const [focused, setFocused] = useState(false);
+  // A field disabled while focused loses its focus without a blur event, so
+  // it is let go here; else a draft kept through it would read as writing.
+  const [wasDisabled, setWasDisabled] = useState(disabled);
+  if (disabled !== wasDisabled) {
+    setWasDisabled(disabled);
+    if (disabled) setFocused(false);
+  }
   const canSend = !disabled && draft.trim() !== "";
+  const typing = canSend && focused;
+  useEffect(() => onTyping(typing), [typing, onTyping]);
 
   return (
     <form
@@ -32,7 +45,13 @@ export function MessageInput({
         value={draft}
         maxLength={MAX_INPUT_CHARS}
         disabled={disabled}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          // Typing means the field has focus, whatever events were missed.
+          setFocused(true);
+        }}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         // Enter that commits a Korean or Japanese syllable must not also send,
         // or the syllable is left behind in the emptied input.
         onKeyDown={(event) => {

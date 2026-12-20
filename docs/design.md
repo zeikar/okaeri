@@ -55,7 +55,8 @@ webcam gaze, `LocalStorageMemoryStore` and `client-store.ts`,
 4.2),
 `trigger.ts` (no checkpoints, 4.1), `relationship.ts` and
 `relationship-guidance.ts` (4.1), ikiru's avatar classifier on `/api/chat`
-and its `directionRole: "user"` override (4.3), and anything that calls out of
+and its `directionRole: "user"` override, which was for Gemini (her lines'
+directions stay at the system role), and anything that calls out of
 the machine on its own (analytics, CDN fetches).
 
 ## 3. Decided
@@ -115,7 +116,7 @@ the machine on its own (analytics, CDN fetches).
   as in ikiru's `director/policy.ts`. The LLM is called only once the policy
   has decided to speak.
 - **A gap in Charivo is fixed in Charivo and released,** not worked around
-  here. While developing, link the local checkout.
+  here.
 - **Local only.** Servers bind to 127.0.0.1, and every route requires ikiru's
   caller check (a GET variant, Host and Origin only, serves the character's
   model) and a loopback Host header, since any page in the browser can reach
@@ -141,8 +142,8 @@ the machine on its own (analytics, CDN fetches).
   from the time passed. In return, a setting turns off speaking first.
 - **One clock.** Tests run on a fake clock, injected timers and a mock LLM,
   and none needs a paid API call. Nothing reads `Date.now()` or starts a raw
-  timer directly. The entry flow is checked in a real browser with autoplay
-  blocked.
+  timer directly. The entry flow was also checked in a real browser with
+  autoplay blocked.
 
 ## 4. How it works
 
@@ -269,8 +270,8 @@ our implementation and an in-memory fake. Saying the same thing again in a
 later session may create a new item; that is remembering, not resurrection.
 
 Token budgets are estimates from one shared estimator that counts Korean and
-Japanese characters as roughly a token each; the existing
-`Math.ceil(length / 4)` undercounts them several times over. The prompt has
+Japanese characters as roughly a token each; the companion example's
+`Math.ceil(length / 4)` undercounted them several times over. The prompt has
 separate budgets for `recall` and for summaries and threads.
 
 Our implementation is section 2's code on the restored SQLite store:
@@ -287,7 +288,7 @@ Our implementation is section 2's code on the restored SQLite store:
   embedder, which can't tell Korean or Japanese facts apart. `MemoryFact`
   loses `embedding`. The reply is JSON parsed defensively, since local models
   have no guaranteed JSON mode.
-- The reply is checked like the existing user-turn filter: a candidate must
+- The reply is checked like the companion example's user-turn filter: a candidate must
   cite an unprocessed user turn (not a context-only one), and an update or
   retract must name a fact the extractor was shown. Anything else is dropped.
 - An update or retract is also dropped when the fact it targets is newer
@@ -302,7 +303,7 @@ Our implementation is section 2's code on the restored SQLite store:
 - Passes over one session run one at a time; a pass that finds its turns
   ingested meanwhile (another connection) writes nothing and fails, to be
   retried.
-- Retrieval keeps the existing recency and importance scoring. No keyword or
+- Retrieval keeps the companion example's recency and importance scoring. No keyword or
   vector relevance in the MVP: there is no query at session start, and FTS5's
   default tokenizer fails on Korean and Japanese.
 
@@ -396,11 +397,11 @@ once both its lines and its summary are gone: the chat route still needs
 it, while the visit lasts, to know which lines in the browser's history
 were deleted.
 
-### 4.6 Charivo gaps, fixed in Charivo
+### 4.6 Charivo gaps
 
 Status: the first three are fixed in `@charivo/core` 0.45 and
 `@charivo/llm` 0.18, and the fourth in core 0.46 and llm 0.19, which okaeri
-uses.
+uses. The fifth was dropped, and the last is still open.
 
 - OpenAI provider: no `baseURL`, temperature 0 can't be sent
   (`temperature || 0.7`), a fixed 30-second timeout.
@@ -418,10 +419,10 @@ uses.
   `utterance.lang`, so a browser in another language than hers may read her
   lines with the wrong voice. Not yet checked in a browser.
 
-Each fix is checked through the whole path: a local reply that takes more
-than 30 seconds arrives, and an interrupt frees the server. Whether an aborted request frees the server
-also depends on the local server cancelling on disconnect; check it for the
-one used in development.
+Each fix was checked through the whole path: a local reply that takes more
+than 30 seconds arrives, and an interrupt frees the server. Whether an
+aborted request frees the server also depends on the local server cancelling
+on disconnect.
 
 ### 4.7 The scene and the weather
 

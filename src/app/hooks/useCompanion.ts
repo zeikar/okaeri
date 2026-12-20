@@ -36,7 +36,20 @@ export type CompanionStatus = "loading" | "idle" | "thinking" | "speaking";
 /** What one run of the setup effect built; replaced whole on a remount. */
 interface Stage {
   brain: ConversationBrain;
+  /**
+   * Switches her model's loop (a model without it stays in Idle), and holds
+   * her eyes on the user, or with `false` lets them go where the loop
+   * and her idle take them.
+   */
+  pose(loop: Loop, eyesOnUser: boolean): void;
 }
+
+/**
+ * The loops her model may declare (characters/README.md): one to listen
+ * while the user writes, one to think while her reply is on its way. A model
+ * without them stays in Idle.
+ */
+type Loop = "Idle" | "Listening" | "Thinking";
 
 export interface Companion {
   status: CompanionStatus;
@@ -60,6 +73,8 @@ export interface Companion {
   enter(takeOver?: boolean): Promise<void>;
   /** A typed line. It cuts her line in progress, since the latest input wins. */
   send(text: string): void;
+  /** Whether the user is writing to her: she listens while they are. */
+  setTyping(typing: boolean): void;
 }
 
 /** Where the page loads her model from (characters/README.md). */
@@ -76,6 +91,7 @@ export function useCompanion({
   const [entered, setEntered] = useState(false);
   const [audioActive, setAudioActive] = useState(false);
   const [waiting, setWaiting] = useState(false);
+  const [typing, setTyping] = useState(false);
   const [caption, setCaption] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [visible, setVisible] = useState(true);
@@ -148,7 +164,8 @@ export function useCompanion({
         if (disposed) return;
 
         // No canvas option, so she doesn't follow the mouse.
-        renderManager = createRenderManager(createIkiRenderer({ canvas }));
+        const iki = createIkiRenderer({ canvas });
+        renderManager = createRenderManager(iki);
         await renderManager.initialize();
         await renderManager.loadModel(MODEL_URL);
         if (disposed) {
@@ -227,7 +244,15 @@ export function useCompanion({
           };
         }
 
-        stageRef.current = { brain };
+        stageRef.current = {
+          brain,
+          pose(loop, eyesOnUser) {
+            iki.setLoop(loop);
+            // The middle of the gaze range is straight out of the screen.
+            if (eyesOnUser) iki.lookAt({ x: 0, y: 0 });
+            else iki.clearGaze();
+          },
+        };
         setError(null);
         setReady(true);
       } catch (setupError) {
@@ -488,10 +513,33 @@ export function useCompanion({
     [submit],
   );
 
+  // She listens while the user writes and thinks while her reply is on its
+  // way; speaking, she is at rest, her mouth moving with her voice. Her eyes
+  // stay on the user, but while she thinks, when they may wander off.
+  const loop: Loop = !ready
+    ? "Idle"
+    : waiting
+      ? "Thinking"
+      : typing && !audioActive
+        ? "Listening"
+        : "Idle";
+  useEffect(() => {
+    stageRef.current?.pose(loop, loop !== "Thinking");
+  }, [loop, ready]);
+
   let status: CompanionStatus = "idle";
   if (!ready) status = "loading";
   else if (audioActive) status = "speaking";
   else if (waiting) status = "thinking";
 
-  return { status, entered, elsewhere, caption, error, enter, send };
+  return {
+    status,
+    entered,
+    elsewhere,
+    caption,
+    error,
+    enter,
+    send,
+    setTyping,
+  };
 }
