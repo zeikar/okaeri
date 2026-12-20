@@ -358,8 +358,8 @@ now", or just to welcome the user back when her context has none (it was
 deleted or closed meanwhile). The time of day and the time passed reach
 her through her context (3), not the policy. The wait for a running close is ten seconds,
 and only when she is going to speak; the visit route answers the entry with
-the cue, and the browser drops it if the user typed meanwhile. The memory
-screen has the toggle, kept in SQLite; `OKAERI_SPEAK_FIRST=off` keeps it off
+the cue, and the browser drops it if the user typed meanwhile. The settings
+sheet has the toggle, kept in SQLite; `OKAERI_SPEAK_FIRST=off` keeps it off
 whatever the toggle says.
 
 G is 30 minutes, M 10 and K 2. A tab come back to is decided like an entry,
@@ -389,16 +389,17 @@ memory beyond the rule in 4.1.
 
 ### 4.5 The memory screen
 
-It lists, adds and deletes memory items; lists session summaries, open
-threads and standing requests, each deletable; shows stuck sessions with a
-retry button; can delete the kept conversations; and has the speaking-first
-toggle (4.3). Deleting removes that record from every later prompt. It
-doesn't chase the same information into other records: a summary that
-mentions a deleted item stays until it is deleted too, and a kept
-conversation can bring it back if it is ingested into a new backend.
+It is the lower part of the settings sheet, under the speaking-first (4.3)
+and camera (4.9) switches. It lists, adds and deletes memory items; lists
+session summaries, open threads and standing requests, each deletable; shows
+stuck sessions with a retry button; and can delete the kept conversations.
+Deleting removes that record from every later prompt. It doesn't chase the
+same information into other records: a summary that mentions a deleted item
+stays until it is deleted too, and a kept conversation can bring it back if
+it is ingested into a new backend.
 
-It is a sheet over the stage, not a page of its own, so opening it doesn't
-end the visit, and it isn't tied to the lease (3): nothing on it is the
+The settings sheet is over the stage, not a page of its own, so opening it
+doesn't end the visit, and it isn't tied to the lease (3): nothing on it is the
 visit's. A conversation is deleted as its kept lines, which ends its step 2
 (4.1); its summary, threads and requests stay until each is deleted, and the
 session going on can't be deleted. The session stays listed, by its date,
@@ -466,7 +467,7 @@ default, so a run needs nothing more than the app does.
 
 ### 4.9 The camera
 
-Off by default; the memory screen turns it on, and the setting is kept in the
+Off by default; the settings sheet turns it on, and the setting is kept in the
 browser, not in her memory, since the camera is the machine's. While she is
 open and visible, a face detector (MediaPipe's BlazeFace short range) reads
 frames in the page, about 15 a second, and no frame or position leaves it. Its
@@ -482,7 +483,7 @@ smoothed and mirrored as if she looked out of the screen; with the camera on
 and no face, they wander, and while she thinks they go where her loop takes
 them either way. A face gone for a second is gone; gone for A minutes, the
 user is away (4.3). Denied, missing or failing, the switch stays on and the
-memory screen says why, while her eyes are held as with the camera off. A user
+settings sheet says why, while her eyes are held as with the camera off. A user
 beyond the short range model's reach (about two metres), or looking down at a
 phone for A minutes, counts as away; that costs one light line when they look
 up.

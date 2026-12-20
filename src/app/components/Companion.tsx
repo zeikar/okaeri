@@ -5,14 +5,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useCompanion } from "../hooks/useCompanion";
 import { useCameraSetting } from "../lib/camera-setting";
-import { MemorySheet } from "./MemorySheet";
 import { MessageInput } from "./MessageInput";
 import type { Weather } from "../../server/weather";
 import { Scene, type Room } from "./Scene";
+import { SettingsSheet } from "./SettingsSheet";
 
 /**
  * The page itself: her, in her room at this hour, her line under her, the
- * message input and the memory sheet.
+ * message input and the settings sheet.
  */
 export function Companion({
   character: given,
@@ -32,8 +32,8 @@ export function Companion({
   const [camera, setCamera] = useCameraSetting();
   const companion = useCompanion({ canvasContainerRef, character, camera });
   const loading = companion.status === "loading";
-  const [memoryOpen, setMemoryOpen] = useState(false);
-  const closeMemory = useCallback(() => setMemoryOpen(false), []);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const now = useNow();
   const weather = useWeather();
 
@@ -75,10 +75,10 @@ export function Companion({
         </div>
         <button
           type="button"
-          onClick={() => setMemoryOpen(true)}
+          onClick={() => setSettingsOpen(true)}
           className="rounded-full border border-white/30 bg-white/10 px-4 py-1.5 text-[13px] text-white/90 backdrop-blur-md transition-colors hover:border-white/55 hover:bg-white/20 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
-          Memory
+          Settings
         </button>
       </header>
 
@@ -137,10 +137,10 @@ export function Companion({
         />
       </div>
 
-      <MemorySheet
+      <SettingsSheet
         name={character.name}
-        open={memoryOpen}
-        onClose={closeMemory}
+        open={settingsOpen}
+        onClose={closeSettings}
         camera={{ on: camera, status: companion.camera, set: setCamera }}
       />
     </main>

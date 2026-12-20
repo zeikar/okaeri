@@ -110,7 +110,7 @@ export function useCompanion({
 }: {
   canvasContainerRef: RefObject<HTMLDivElement | null>;
   character: Character;
-  /** The user turned the camera on (the memory screen). */
+  /** The user turned the camera on (the settings sheet). */
   camera: boolean;
 }): Companion {
   const [ready, setReady] = useState(false);

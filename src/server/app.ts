@@ -78,7 +78,7 @@ export type AppOptions = {
   timers?: Timers;
   /**
    * Whether she may speak first, read at each decision; by default the
-   * memory screen's toggle, unless `OKAERI_SPEAK_FIRST=off`.
+   * settings sheet's toggle, unless `OKAERI_SPEAK_FIRST=off`.
    */
   speakFirst?: () => boolean;
   /** None by default: only the server reads `OKAERI_LOCATION`. */

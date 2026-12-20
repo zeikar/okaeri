@@ -20,12 +20,13 @@ export interface CameraControl {
 }
 
 /**
- * The memory screen (docs/design.md 4.5): a sheet over the stage, so opening
- * it doesn't end the visit. Everything she is given from earlier
+ * The settings sheet: her speaking first and the camera, then the memory
+ * screen (docs/design.md 4.5). A sheet over the stage, so opening it doesn't
+ * end the visit. Everything she is given from earlier
  * conversations is listed here, and each piece can be deleted; a deletion
  * is out of her next line.
  */
-export function MemorySheet({
+export function SettingsSheet({
   name,
   open,
   onClose,
@@ -98,7 +99,7 @@ export function MemorySheet({
         ref={sheetRef}
         role="dialog"
         aria-modal="true"
-        aria-label={`What ${name} remembers`}
+        aria-labelledby="settings-title"
         tabIndex={-1}
         inert={!open}
         className={`absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col break-keep bg-white shadow-[-8px_0_24px_-12px_rgba(41,37,36,0.18)] outline-none transition-transform duration-300 ease-out motion-reduce:transition-none ${
@@ -106,8 +107,11 @@ export function MemorySheet({
         }`}
       >
         <header className="flex items-center justify-between border-b border-stone-200 px-6 py-5">
-          <h2 className="text-lg font-semibold text-stone-800">
-            What {name} remembers
+          <h2
+            id="settings-title"
+            className="text-lg font-semibold text-stone-800"
+          >
+            Settings
           </h2>
           <button
             type="button"
@@ -196,6 +200,10 @@ function Contents({
         disabled={false}
         onToggle={() => camera.set(!camera.on)}
       />
+
+      <h3 className="mt-10 text-[15px] font-semibold text-stone-800">
+        What {name} remembers
+      </h3>
 
       <Section
         title="About you"
@@ -473,7 +481,7 @@ function Section({
 }) {
   return (
     <section className="mt-7">
-      <h3 className="text-[13px] font-medium text-stone-500">{title}</h3>
+      <h4 className="text-[13px] font-medium text-stone-500">{title}</h4>
       {empty ? (
         <p className="mt-2 text-[13px] leading-relaxed text-stone-400">
           {empty}

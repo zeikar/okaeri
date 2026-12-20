@@ -18,7 +18,7 @@ export function speakFirstLockedOff(): boolean {
   return process.env.OKAERI_SPEAK_FIRST?.trim().toLowerCase() === "off";
 }
 
-/** The memory screen's toggle; on until it is turned off. */
+/** The speaking-first toggle in the settings sheet; on until turned off. */
 export function storedSpeakFirst(
   db: DatabaseSync,
   scope: MemoryScope,

@@ -141,7 +141,7 @@ const SCHEMA_V2 = `
     ON standing_requests (user_id, character_id, withdrawn_at);
 `;
 
-// Whether she may speak first, set on the memory screen (docs/design.md 4.3).
+// Whether she may speak first, set in the settings sheet (docs/design.md 4.3).
 const SCHEMA_V3 = `
   ALTER TABLE relationship ADD COLUMN speak_first INTEGER NOT NULL DEFAULT 1;
 `;
