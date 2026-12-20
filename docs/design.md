@@ -49,8 +49,8 @@ not restored: they depend on `embedding.ts` and the old promotion. That commit
 also removed a vitest shim, since vite-node 2.1.x can't resolve `node:sqlite`;
 it is back in `vitest.config.ts`. Next bundles `node:sqlite` as it is.
 
-Not brought over: the realtime session code and `useRealtimeSession.ts`, the
-webcam gaze, `LocalStorageMemoryStore` and `client-store.ts`,
+Not brought over: the realtime session code and `useRealtimeSession.ts`,
+`LocalStorageMemoryStore` and `client-store.ts`,
 `decide-merge.ts`, `embedding.ts` and `promote.ts` (the LLM decides merges,
 4.2),
 `trigger.ts` (no checkpoints, 4.1), `relationship.ts` and
@@ -309,11 +309,12 @@ Our implementation is section 2's code on the restored SQLite store:
 
 ### 4.3 Speaking first
 
-| Event                                                 | Policy input                                           | Outcome                                                           |
-| ----------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------- |
-| Entry: the page is opened and seen                    | time passed, last entry, open threads                  | greets and raises a thread, or stays quiet if it just closed      |
-| The tab becomes visible after at least G minutes away | same as entry                                          | same as entry                                                     |
-| Open, visible and silent for M minutes                | time of the last line, her unanswered remarks in a row | one remark if the interval and the unanswered cap allow, or quiet |
+| Event                                                 | Policy input                                           | Outcome                                                            |
+| ----------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------ |
+| Entry: the page is opened and seen                    | time passed, last entry, open threads                  | greets and raises a thread, or stays quiet if it just closed       |
+| The tab becomes visible after at least G minutes away | same as entry                                          | same as entry                                                      |
+| The camera sees the user again after A minutes away   | as a return, and her unanswered remarks in a row       | as a return when contact was long ago, or one light line, or quiet |
+| Open, visible and silent for M minutes                | time of the last line, her unanswered remarks in a row | one remark if the interval and the unanswered cap allow, or quiet  |
 
 There is no entry screen: she comes in by herself once her stage has loaded
 and the page is looked at, visible and focused (a tab opened in the
@@ -372,6 +373,13 @@ when closes stopped at entry, or failed, are retried, since the model is
 free then. A return doesn't raise again a thread her unanswered greeting
 already raised. The browser also drops a cue that arrives while the tab is
 hidden, including the entry's: nothing is said to an empty room.
+
+A is 3 minutes. With the camera on (4.9), a face missing for A means the user
+stepped away: silence ticks wait meanwhile, and the face coming back is a
+moment. When the visit's last contact was G' (the entry's 10 minutes) ago or
+more, it is a return; sooner, she notices it in one light line, under the
+unanswered cap and not while a close runs, and the line counts toward K like
+any other cued line.
 
 ### 4.4 Interruption
 
@@ -455,6 +463,29 @@ place of the browser, and a model judges each expectation. A model grading
 itself is lenient, so the judge can be another: any OpenAI-compatible server,
 or the Claude Code CLI for an account without an API key. Her own model is the
 default, so a run needs nothing more than the app does.
+
+### 4.9 The camera
+
+Off by default; the memory screen turns it on, and the setting is kept in the
+browser, not in her memory, since the camera is the machine's. While she is
+open and visible, a face detector (MediaPipe's BlazeFace short range) reads
+frames in the page, about 15 a second, and no frame or position leaves it. Its
+runtime comes from the `@mediapipe/tasks-vision` package and its model from
+`vision/`, both served by the app (`/api/vision`), so nothing is fetched from
+elsewhere. The library also sends Google usage logs on its own
+(`odml.pa.googleapis.com`, with no setting to stop it); the app's
+`connect-src` policy (this server, and `data:` and `blob:` within the page)
+blocks them, and any other fetch, XHR or WebSocket the page would open out of
+the machine. The detector is made once per page and kept; hiding the tab or
+turning the camera off stops only the camera. Where the face is, her eyes are,
+smoothed and mirrored as if she looked out of the screen; with the camera on
+and no face, they wander, and while she thinks they go where her loop takes
+them either way. A face gone for a second is gone; gone for A minutes, the
+user is away (4.3). Denied, missing or failing, the switch stays on and the
+memory screen says why, while her eyes are held as with the camera off. A user
+beyond the short range model's reach (about two metres), or looking down at a
+phone for A minutes, counts as away; that costs one light line when they look
+up.
 
 ## 5. Not building
 

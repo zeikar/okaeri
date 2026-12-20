@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { openDatabase } from "../db/sqlite";
 import { Conversations, type Timers } from "./conversations";
-import { RETURN_CUE, RETURN_WITH_THREAD_CUE, SILENCE_CUE } from "./cues";
+import {
+  BACK_CUE,
+  RETURN_CUE,
+  RETURN_WITH_THREAD_CUE,
+  SILENCE_CUE,
+} from "./cues";
 import { MAX_UNANSWERED, SILENCE_MS } from "./speak-policy";
 import type { SessionCloser } from "./session-closer";
 import { SpeakingFirst } from "./speaking-first";
@@ -310,6 +315,32 @@ describe("SpeakingFirst: a tab come back to", () => {
     conversations.userLine("u1", "hi");
     clock.now += 5 * 60_000;
     expect(await speaking.returned()).toBeNull();
+  });
+});
+
+describe("SpeakingFirst: seen back by the camera", () => {
+  async function talking() {
+    seen(NOW - 3 * DAY);
+    const speaking = make();
+    await speaking.enter();
+    conversations.userLine("u1", "hi");
+    speaking.userSpoke();
+    return speaking;
+  }
+
+  it("notices a short step away, and doesn't note an entry for it", async () => {
+    const speaking = await talking();
+    clock.now += 4 * 60_000;
+    const before = lastEntry();
+    expect(await speaking.back()).toBe(BACK_CUE);
+    speaking.cueAsked("d1", asked(BACK_CUE));
+    expect(lastEntry()).toBe(before);
+  });
+
+  it("welcomes them back after a longer one", async () => {
+    const speaking = await talking();
+    clock.now += 40 * 60_000;
+    expect(await speaking.back()).toBe(RETURN_CUE);
   });
 });
 

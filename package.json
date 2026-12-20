@@ -21,6 +21,7 @@
     "@charivo/render-iki": "^0.5.0",
     "@charivo/server": "^0.13.3",
     "@charivo/tts": "^0.13.0",
+    "@mediapipe/tasks-vision": "1.4.0",
     "next": "15.5.9",
     "react": "19.1.0",
     "react-dom": "19.1.0"

@@ -7,6 +7,7 @@ const conversations = vi.hoisted(() => ({
 const speaking = vi.hoisted(() => ({
   enter: vi.fn(async (): Promise<string | null> => "greet"),
   returned: vi.fn(async (): Promise<string | null> => "back"),
+  back: vi.fn(async (): Promise<string | null> => "noticed"),
   silence: vi.fn((): string | null => null),
 }));
 const lease = vi.hoisted(() => ({
@@ -51,6 +52,15 @@ describe("POST /api/visit", () => {
     });
     expect((await post({ event: "leave" })).status).toBe(200);
     expect(conversations.left).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers the user seen back by the camera with her cue", async () => {
+    expect(await (await post({ event: "back" })).json()).toEqual({
+      success: true,
+      cue: "noticed",
+    });
+    expect(speaking.back).toHaveBeenCalledTimes(1);
+    expect(speaking.returned).not.toHaveBeenCalled();
   });
 
   it("answers a tab come back to and a silence with her cue", async () => {

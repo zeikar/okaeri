@@ -4,6 +4,7 @@ import type { Character } from "@charivo/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useCompanion } from "../hooks/useCompanion";
+import { useCameraSetting } from "../lib/camera-setting";
 import { MemorySheet } from "./MemorySheet";
 import { MessageInput } from "./MessageInput";
 import type { Weather } from "../../server/weather";
@@ -28,7 +29,8 @@ export function Companion({
     setCharacter(given);
   }
   const canvasContainerRef = useRef<HTMLDivElement>(null);
-  const companion = useCompanion({ canvasContainerRef, character });
+  const [camera, setCamera] = useCameraSetting();
+  const companion = useCompanion({ canvasContainerRef, character, camera });
   const loading = companion.status === "loading";
   const [memoryOpen, setMemoryOpen] = useState(false);
   const closeMemory = useCallback(() => setMemoryOpen(false), []);
@@ -139,6 +141,7 @@ export function Companion({
         name={character.name}
         open={memoryOpen}
         onClose={closeMemory}
+        camera={{ on: camera, status: companion.camera, set: setCamera }}
       />
     </main>
   );

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 
-import { serveCharacterFile } from "../serve-file";
+import { serveFile } from "../../serve-file";
 import { GET } from "./route";
 
 // The shipped character, whatever the shell sets.
@@ -40,7 +40,7 @@ describe("GET /api/character/background", () => {
   });
 
   it("is not found for a character without a room", async () => {
-    const response = await serveCharacterFile(
+    const response = await serveFile(
       request({ host: "127.0.0.1:3003" }),
       undefined,
       "background",

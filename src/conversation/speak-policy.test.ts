@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BACK_CUE,
   FIRST_MEETING_CUE,
   RETURN_CUE,
   RETURN_WITH_THREAD_CUE,
   SILENCE_CUE,
 } from "./cues";
 import {
+  decideBack,
   decideEntry,
   decideSilence,
   FRESH_THREAD_MS,
@@ -14,6 +16,7 @@ import {
   MAX_UNANSWERED,
   pickThread,
   SILENCE_MS,
+  type BackView,
   type EntryView,
   type SilenceView,
 } from "./speak-policy";
@@ -92,6 +95,36 @@ describe("decideEntry: a tab come back to", () => {
     expect(
       decideEntry(view({ lastSeenAt: null, lastLineAt: NOW - JUST_HERE_MS })),
     ).toEqual({ kind: "greet", cue: RETURN_CUE, threadId: null });
+  });
+});
+
+describe("decideBack", () => {
+  const back = (over: Partial<BackView> = {}): BackView => ({
+    ...view({ lastLineAt: NOW - 4 * 60_000 }),
+    unanswered: 0,
+    closing: false,
+    ...over,
+  });
+
+  it("notices a short step away, soon after their last words", () => {
+    expect(decideBack(back())).toEqual({ kind: "notice", cue: BACK_CUE });
+  });
+
+  it("welcomes them back as at an entry after a longer one", () => {
+    expect(decideBack(back({ lastLineAt: NOW - JUST_HERE_MS }))).toEqual({
+      kind: "greet",
+      cue: RETURN_CUE,
+      threadId: null,
+    });
+  });
+
+  it.each<[Partial<BackView>, string]>([
+    [{ speakFirst: false }, "off"],
+    [{ speakFirst: false, lastLineAt: NOW - JUST_HERE_MS }, "off"],
+    [{ unanswered: MAX_UNANSWERED }, "unanswered"],
+    [{ closing: true }, "closing"],
+  ])("stays quiet for %j", (over, reason) => {
+    expect(decideBack(back(over))).toEqual({ kind: "quiet", reason });
   });
 });
 

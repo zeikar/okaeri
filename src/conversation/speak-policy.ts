@@ -4,6 +4,7 @@
  * decide; the LLM is called only once they say speak.
  */
 import {
+  BACK_CUE,
   FIRST_MEETING_CUE,
   RETURN_CUE,
   RETURN_WITH_THREAD_CUE,
@@ -131,4 +132,38 @@ export function decideSilence(view: SilenceView): SilenceDecision {
   }
   if (view.closing) return { kind: "quiet", reason: "closing" };
   return { kind: "remark", cue: SILENCE_CUE };
+}
+
+/**
+ * Out of the camera's sight this long, the user has stepped away: when they
+ * are seen again, the browser says they are back. The browser counts it.
+ */
+export const AWAY_MS = 3 * 60_000;
+
+export type BackView = EntryView & {
+  /** Her lines since the user's last one: greetings and remarks. */
+  unanswered: number;
+  /** A close is running: on a local server her line would wait behind it. */
+  closing: boolean;
+};
+
+export type BackDecision =
+  | EntryDecision
+  | { kind: "quiet"; reason: "unanswered" | "closing" }
+  | { kind: "notice"; cue: string };
+
+/**
+ * The camera saw the user come back after AWAY_MS. Away long enough to be
+ * welcomed back (an entry would greet), she greets as at an entry; back
+ * soon after their last words, she just notices it, unless her last lines
+ * went unanswered or a close is running.
+ */
+export function decideBack(view: BackView): BackDecision {
+  const entry = decideEntry(view);
+  if (entry.kind === "greet" || entry.reason === "off") return entry;
+  if (view.unanswered >= MAX_UNANSWERED) {
+    return { kind: "quiet", reason: "unanswered" };
+  }
+  if (view.closing) return { kind: "quiet", reason: "closing" };
+  return { kind: "notice", cue: BACK_CUE };
 }

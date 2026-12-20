@@ -8,8 +8,16 @@ import {
   type ReactNode,
 } from "react";
 
+import type { CameraStatus } from "../hooks/useCamera";
 import { changeMemory, type MemoryChange } from "../lib/memory-api";
 import { MAX_ITEM_CHARS, type MemoryView } from "../lib/memory-view";
+
+/** The camera setting, kept in this browser, and how the camera is doing. */
+export interface CameraControl {
+  on: boolean;
+  status: CameraStatus;
+  set(on: boolean): void;
+}
 
 /**
  * The memory screen (docs/design.md 4.5): a sheet over the stage, so opening
@@ -21,11 +29,13 @@ export function MemorySheet({
   name,
   open,
   onClose,
+  camera,
 }: {
   /** The character's name: the sheet speaks of her by it, not a pronoun. */
   name: string;
   open: boolean;
   onClose: () => void;
+  camera: CameraControl;
 }) {
   const [memory, setMemory] = useState<MemoryView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -138,6 +148,7 @@ export function MemorySheet({
               memory={memory}
               busy={busy}
               change={change}
+              camera={camera}
             />
           )}
         </div>
@@ -151,11 +162,13 @@ function Contents({
   memory,
   busy,
   change,
+  camera,
 }: {
   name: string;
   memory: MemoryView;
   busy: boolean;
   change: (next: MemoryChange) => Promise<boolean>;
+  camera: CameraControl;
 }) {
   const [draft, setDraft] = useState("");
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -163,40 +176,26 @@ function Contents({
 
   return (
     <>
-      <div className="flex items-start justify-between gap-6 border-b border-stone-200 py-5">
-        <div>
-          <p
-            id="speak-first"
-            className="text-[15px] font-medium text-stone-800"
-          >
-            Speaks first
-          </p>
-          <p className="mt-1 text-[13px] leading-relaxed text-stone-500">
-            {speakFirst.lockedOff
-              ? "Off while OKAERI_SPEAK_FIRST=off is set."
-              : "Greets you when you come back, asks about what you left open, and may say something in a long silence."}
-          </p>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-labelledby="speak-first"
-          aria-checked={speakFirst.on && !speakFirst.lockedOff}
-          disabled={busy || speakFirst.lockedOff}
-          onClick={() => void change({ op: "speak-first", on: !speakFirst.on })}
-          className={`relative mt-0.5 h-6 w-10 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-800 disabled:opacity-50 motion-reduce:transition-none ${
-            speakFirst.on && !speakFirst.lockedOff
-              ? "bg-stone-800"
-              : "bg-stone-300"
-          }`}
-        >
-          <span
-            className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow-sm transition-transform motion-reduce:transition-none ${
-              speakFirst.on && !speakFirst.lockedOff ? "translate-x-4" : ""
-            }`}
-          />
-        </button>
-      </div>
+      <Setting
+        id="speak-first"
+        label="Speaks first"
+        hint={
+          speakFirst.lockedOff
+            ? "Off while OKAERI_SPEAK_FIRST=off is set."
+            : "Greets you when you come back, asks about what you left open, and may say something in a long silence."
+        }
+        on={speakFirst.on && !speakFirst.lockedOff}
+        disabled={busy || speakFirst.lockedOff}
+        onToggle={() => void change({ op: "speak-first", on: !speakFirst.on })}
+      />
+      <Setting
+        id="camera"
+        label="Sees you"
+        hint={cameraHint(name, camera)}
+        on={camera.on}
+        disabled={false}
+        onToggle={() => camera.set(!camera.on)}
+      />
 
       <Section
         title="About you"
@@ -402,6 +401,64 @@ function SessionBody({ session }: { session: MemoryView["sessions"][number] }) {
     <p className="mt-1.5 text-[14px] leading-relaxed text-stone-700">
       {session.summary}
     </p>
+  );
+}
+
+/** What the camera row says: what turning it on does, or why it isn't on. */
+function cameraHint(name: string, { on, status }: CameraControl): string {
+  if (on && status === "denied") {
+    return "The browser blocked the camera. Allow it for this page in the browser's site settings.";
+  }
+  if (on && status === "unavailable") return "No camera was found.";
+  if (on && status === "failed") {
+    return "The camera didn't start. Turn it off and on to try again.";
+  }
+  return `With the camera on, ${name} looks at you where you are and notices when you step away and come back. The video stays in this browser.`;
+}
+
+function Setting({
+  id,
+  label,
+  hint,
+  on,
+  disabled,
+  onToggle,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  on: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-6 border-b border-stone-200 py-5">
+      <div>
+        <p id={id} className="text-[15px] font-medium text-stone-800">
+          {label}
+        </p>
+        <p className="mt-1 text-[13px] leading-relaxed text-stone-500">
+          {hint}
+        </p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-labelledby={id}
+        aria-checked={on}
+        disabled={disabled}
+        onClick={onToggle}
+        className={`relative mt-0.5 h-6 w-10 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-800 disabled:opacity-50 motion-reduce:transition-none ${
+          on ? "bg-stone-800" : "bg-stone-300"
+        }`}
+      >
+        <span
+          className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow-sm transition-transform motion-reduce:transition-none ${
+            on ? "translate-x-4" : ""
+          }`}
+        />
+      </button>
+    </div>
   );
 }
 

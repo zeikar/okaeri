@@ -1,6 +1,7 @@
 /**
  * Speaking first (docs/design.md 4.3): at entry, when a tab comes back after
- * a while, and after a silence. Server-only.
+ * a while, when the camera sees the user come back, and after a silence.
+ * Server-only.
  *
  * The entry asks the policy; when it says speak, a close still running is
  * given a bounded wait (its summary and threads may change what she says),
@@ -19,9 +20,11 @@ import type { MemoryScope } from "../memory/types";
 import type { Conversations, Timers } from "./conversations";
 import type { SessionCloser } from "./session-closer";
 import {
+  decideBack,
   decideEntry,
   decideSilence,
   type EntryDecision,
+  type EntryView,
   type PolicyThread,
 } from "./speak-policy";
 
@@ -86,6 +89,26 @@ export class SpeakingFirst {
     const { conversations } = this.options;
     conversations.closeIfIdle();
     return this.greet(conversations.lastLineAt());
+  }
+
+  /**
+   * The camera saw the user come back after AWAY_MS out of its sight: away
+   * long enough, a greeting as when a tab comes back; else, a word noticing
+   * it. The visit goes on.
+   */
+  async back(): Promise<string | null> {
+    const { conversations, closer } = this.options;
+    conversations.closeIfIdle();
+    const lastLineAt = conversations.lastLineAt();
+    const decision = decideBack({
+      ...this.entryView(lastLineAt),
+      unanswered: this.unanswered,
+      closing: closer.busy,
+    });
+    if (decision.kind === "greet") return this.greet(lastLineAt);
+    if (decision.kind === "quiet") return null;
+    this.given = { text: decision.cue, threadId: null, greeting: false };
+    return decision.cue;
   }
 
   /**
@@ -195,6 +218,10 @@ export class SpeakingFirst {
   }
 
   private decide(lastLineAt: number | null): EntryDecision {
+    return decideEntry(this.entryView(lastLineAt));
+  }
+
+  private entryView(lastLineAt: number | null): EntryView {
     const { db, scope, now, speakFirst } = this.options;
     const at = now();
     const relationship = db
@@ -225,7 +252,7 @@ export class SpeakingFirst {
     const threads: PolicyThread[] = rows.filter(
       (row) => !this.heldThreads.includes(row.id),
     );
-    return decideEntry({
+    return {
       now: at,
       today: localDay(at),
       speakFirst: speakFirst(),
@@ -233,7 +260,7 @@ export class SpeakingFirst {
       lastEntryAt: relationship?.last_entry_at ?? null,
       lastLineAt,
       threads,
-    });
+    };
   }
 
   /** Waits for running closes up to the bound, then stops them for later. */

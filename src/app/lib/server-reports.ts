@@ -56,11 +56,12 @@ export async function claimLease(
 /**
  * A moment she might speak first (docs/design.md 4.3): the entry, which also
  * closes a session an earlier tab left open; the tab visible again after a
- * while; a silence. Returns her cue, or null when she stays quiet.
+ * while; the user seen by the camera again after stepping away; a silence.
+ * Returns her cue, or null when she stays quiet.
  */
 export async function reportMoment(
   tab: string,
-  event: "enter" | "return" | "silence",
+  event: "enter" | "return" | "back" | "silence",
 ): Promise<string | null> {
   const response = await post("/api/visit", { tab, event });
   const { cue } = (await response.json()) as { cue?: unknown };

@@ -26,11 +26,16 @@ local model and a local voice so no conversation leaves it. Built on
   long you were away, and if you left something open, asks about it. In a
   long silence she may say something; once two of her lines in a row go
   unanswered, greetings included, she waits for you.
+- **Sees you, if you let her.** With the camera turned on in the Memory
+  screen, her eyes follow you, and when you step away for a few minutes and
+  come back, she notices. The face detection runs in your browser and the
+  video never leaves it. Off by default.
 - **Keeps time.** She knows the hour and how long it has been, and doesn't
   talk as if a night has passed when it hasn't.
 - **Shows you what she remembers.** The Memory button opens it: each piece
   can be deleted, a memory added, a conversation's kept lines deleted, a
-  summary that got stuck retried, and her speaking first turned off.
+  summary that got stuck retried, her speaking first turned off and the
+  camera turned on.
 - **Is swappable.** A character is a folder (see [Characters](#characters)).
 
 ![The same room by day, at dusk, in the rain and in the snow](./docs/media/weather.webp)
@@ -102,4 +107,5 @@ model is a placeholder until she is designed.
 ## License
 
 MIT. The characters' models are under Iki's MIT license; see
-[characters/README.md](./characters/README.md).
+[characters/README.md](./characters/README.md). The camera's face detector
+is Google's MediaPipe, under Apache 2.0; see [vision/README.md](./vision/README.md).

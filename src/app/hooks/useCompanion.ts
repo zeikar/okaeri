@@ -14,12 +14,17 @@ import {
   type Character,
   type Charivo,
   type ConversationBrain,
+  type GazeCoordinates,
   type RenderManager,
 } from "@charivo/core";
 import { createTTSManager } from "@charivo/tts";
 
 import { CLIENT_LLM_TIMEOUT_MS, MAX_HISTORY_TURNS } from "../api/chat-limits";
-import { RETURN_AFTER_MS, SILENCE_MS } from "../../conversation/speak-policy";
+import {
+  AWAY_MS,
+  RETURN_AFTER_MS,
+  SILENCE_MS,
+} from "../../conversation/speak-policy";
 import { LEASE_RENEW_MS } from "../../server/lease";
 import {
   claimLease,
@@ -30,18 +35,20 @@ import {
 } from "../lib/server-reports";
 import { gateVoice, mayPlayAudio } from "../lib/audio-gate";
 import { loadTTSPlayer } from "../lib/tts-player";
+import { useCamera, type CameraStatus } from "./useCamera";
 
 export type CompanionStatus = "loading" | "idle" | "thinking" | "speaking";
 
 /** What one run of the setup effect built; replaced whole on a remount. */
 interface Stage {
   brain: ConversationBrain;
+  /** Switches her model's loop; a model without it stays in Idle. */
+  setLoop(loop: Loop): void;
   /**
-   * Switches her model's loop (a model without it stays in Idle), and holds
-   * her eyes on the user, or with `false` lets them go where the loop
-   * and her idle take them.
+   * Holds her eyes on a point, each axis -1 to 1 (0, 0 is straight out of
+   * the screen), or with null lets them go where her loop and idle take them.
    */
-  pose(loop: Loop, eyesOnUser: boolean): void;
+  look(gaze: GazeCoordinates | null): void;
 }
 
 /**
@@ -50,6 +57,20 @@ interface Stage {
  * without them stays in Idle.
  */
 type Loop = "Idle" | "Listening" | "Thinking";
+
+/**
+ * Where her eyes go: wherever her loop takes them while she thinks; else on
+ * the user, where the camera sees them, or straight out without it. With the
+ * camera on and nobody in front of her, they wander.
+ */
+function gazeFor(
+  loop: Loop,
+  cameraOn: boolean,
+  face: GazeCoordinates | null,
+): GazeCoordinates | null {
+  if (loop === "Thinking") return null;
+  return cameraOn ? face : { x: 0, y: 0 };
+}
 
 export interface Companion {
   status: CompanionStatus;
@@ -75,6 +96,8 @@ export interface Companion {
   send(text: string): void;
   /** Whether the user is writing to her: she listens while they are. */
   setTyping(typing: boolean): void;
+  /** How the camera is doing: on, starting, or why it isn't. */
+  camera: CameraStatus;
 }
 
 /** Where the page loads her model from (characters/README.md). */
@@ -83,9 +106,12 @@ const MODEL_URL = "/api/character/model";
 export function useCompanion({
   canvasContainerRef,
   character,
+  camera,
 }: {
   canvasContainerRef: RefObject<HTMLDivElement | null>;
   character: Character;
+  /** The user turned the camera on (the memory screen). */
+  camera: boolean;
 }): Companion {
   const [ready, setReady] = useState(false);
   const [entered, setEntered] = useState(false);
@@ -250,12 +276,8 @@ export function useCompanion({
 
         stageRef.current = {
           brain,
-          pose(loop, eyesOnUser) {
-            iki.setLoop(loop);
-            // The middle of the gaze range is straight out of the screen.
-            if (eyesOnUser) iki.lookAt({ x: 0, y: 0 });
-            else iki.clearGaze();
-          },
+          setLoop: (loop) => void iki.setLoop(loop),
+          look: (gaze) => (gaze ? iki.lookAt(gaze) : iki.clearGaze()),
         };
         setError(null);
         setReady(true);
@@ -355,7 +377,7 @@ export function useCompanion({
    * their line or cuts her reply to it.
    */
   const speakIfCued = useCallback(
-    async (event: "enter" | "return" | "silence") => {
+    async (event: "enter" | "return" | "back" | "silence") => {
       const stage = stageRef.current;
       if (!stage) return;
       const turnBefore = latestTurnRef.current;
@@ -480,8 +502,56 @@ export function useCompanion({
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [entered, speakIfCued]);
 
+  // The camera runs while she is open and seen. A face lost AWAY_MS means the
+  // user stepped away; seen again, they are back, and she may say so.
+  const faceRef = useRef<GazeCoordinates | null>(null);
+  const loopRef = useRef<Loop>("Idle");
+  const awayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const awayRef = useRef(false);
+  const [away, setAway] = useState(false);
+  const onFace = useCallback(
+    (face: GazeCoordinates | null) => {
+      faceRef.current = face;
+      stageRef.current?.look(gazeFor(loopRef.current, true, face));
+      if (face) {
+        if (awayTimerRef.current !== null) clearTimeout(awayTimerRef.current);
+        awayTimerRef.current = null;
+        if (awayRef.current) {
+          awayRef.current = false;
+          setAway(false);
+          void speakIfCued("back");
+        }
+      } else if (awayTimerRef.current === null && !awayRef.current) {
+        awayTimerRef.current = setTimeout(() => {
+          awayTimerRef.current = null;
+          awayRef.current = true;
+          setAway(true);
+        }, AWAY_MS);
+      }
+    },
+    [speakIfCued],
+  );
+  const cameraStatus = useCamera({
+    enabled: camera && entered && visible,
+    onFace,
+  });
+  const cameraOn = cameraStatus === "on";
+  // Off, hidden or failed, nobody is watched for: not there, and not away
+  // either, and her eyes are held straight out again (the effect below).
+  useEffect(() => {
+    if (!cameraOn) return;
+    return () => {
+      if (awayTimerRef.current !== null) clearTimeout(awayTimerRef.current);
+      awayTimerRef.current = null;
+      awayRef.current = false;
+      faceRef.current = null;
+      setAway(false);
+    };
+  }, [cameraOn]);
+
+  // With nobody in front of her, she doesn't talk to the room.
   const idle =
-    ready && entered && visible && !waiting && !audioActive && !typing;
+    ready && entered && visible && !waiting && !audioActive && !typing && !away;
 
   // Open, visible and quiet for SILENCE_MS: the server decides whether she
   // says something (its interval and the unanswered cap). Any line, her
@@ -520,8 +590,7 @@ export function useCompanion({
   );
 
   // She listens while the user writes and thinks while her reply is on its
-  // way; speaking, she is at rest, her mouth moving with her voice. Her eyes
-  // stay on the user, but while she thinks, when they may wander off.
+  // way; speaking, she is at rest, her mouth moving with her voice.
   const loop: Loop = !ready
     ? "Idle"
     : waiting
@@ -530,8 +599,10 @@ export function useCompanion({
         ? "Listening"
         : "Idle";
   useEffect(() => {
-    stageRef.current?.pose(loop, loop !== "Thinking");
-  }, [loop, ready]);
+    loopRef.current = loop;
+    stageRef.current?.setLoop(loop);
+    stageRef.current?.look(gazeFor(loop, cameraOn, faceRef.current));
+  }, [loop, ready, cameraOn]);
 
   let status: CompanionStatus = "idle";
   if (!ready) status = "loading";
@@ -547,5 +618,6 @@ export function useCompanion({
     enter,
     send,
     setTyping,
+    camera: cameraStatus,
   };
 }

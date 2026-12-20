@@ -2,13 +2,13 @@ import { readFile, stat } from "node:fs/promises";
 
 import { NextResponse, type NextRequest } from "next/server";
 
-import { refuseForeignPage } from "../caller-check";
+import { refuseForeignPage } from "./caller-check";
 
 /**
- * A file from the character's folder (characters/README.md), to her own page
- * only. `what` names it in the log and the error.
+ * A file from this machine (her model and room, the camera's face detector),
+ * to her own page only. `what` names it in the log and the error.
  */
-export async function serveCharacterFile(
+export async function serveFile(
   request: NextRequest,
   file: { path: string; type: string } | undefined,
   what: string,
@@ -16,7 +16,7 @@ export async function serveCharacterFile(
   const refusal = refuseForeignPage(request);
   if (refusal) return refusal;
   if (!file) {
-    return NextResponse.json({ error: `No ${what}` }, { status: 404 });
+    return NextResponse.json({ error: `No ${what} here` }, { status: 404 });
   }
   try {
     const { size, mtimeMs } = await stat(file.path);
@@ -27,11 +27,11 @@ export async function serveCharacterFile(
       "Content-Type": file.type,
       // Edited in place, a file shows on the next load; unchanged, the
       // browser keeps its copy (the room is asked for twice, as the image
-      // and as the mask its tint is cut to).
+      // and as the mask its tint is cut to; the detector is 15 MB).
       "Cache-Control": "no-cache",
       ETag: etag,
-      // An image request carries no Origin, so the caller check can't stop
-      // another site's page from showing it; this does.
+      // An image or script request carries no Origin, so the caller check
+      // can't stop another site's page from loading it; this does.
       "Cross-Origin-Resource-Policy": "same-origin",
       "X-Content-Type-Options": "nosniff",
     };
@@ -41,9 +41,9 @@ export async function serveCharacterFile(
     const body = await readFile(file.path);
     return new NextResponse(body, { headers });
   } catch (error) {
-    console.error(`Failed to read the character's ${what}:`, error);
+    console.error(`Failed to read the ${what}:`, error);
     return NextResponse.json(
-      { error: `Failed to read the character's ${what}` },
+      { error: `Failed to read the ${what}` },
       { status: 500 },
     );
   }

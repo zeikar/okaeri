@@ -17,3 +17,7 @@ export const RETURN_WITH_THREAD_CUE =
 /** The user has been quiet a while with the app open. */
 export const SILENCE_CUE =
   "The user has been quiet for a while with you open. Say one short, light thing in the language you usually speak: a small thought, or something from what you remember if it fits. Don't press them to answer.";
+
+/** The camera saw the user step away for a few minutes and come back. */
+export const BACK_CUE =
+  "The user stepped away from the screen for a few minutes and has just come back. Notice it in one short, light line in the language you usually speak, and nothing more.";

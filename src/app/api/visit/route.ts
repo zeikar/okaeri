@@ -14,8 +14,9 @@ import { refuseCaller } from "../caller-check";
  * - `enter`, after a claim, closes a session an earlier tab left open,
  *   retries the memory step of earlier closes and answers with the cue for
  *   her greeting, or null when she stays quiet. `return`, a tab visible
- *   again after a while, and `silence`, the app open and quiet a while,
- *   answer the same way.
+ *   again after a while, `back`, the user seen by the camera again after
+ *   stepping away, and `silence`, the app open and quiet a while, answer the
+ *   same way.
  * - `leave`, sent on `pagehide`, closes this visit's session and frees the
  *   lease.
  *
@@ -28,6 +29,7 @@ const EVENTS = [
   "renew",
   "enter",
   "return",
+  "back",
   "silence",
   "leave",
 ] as const;
@@ -81,7 +83,9 @@ export async function POST(request: NextRequest) {
         ? await speaking.enter()
         : event === "return"
           ? await speaking.returned()
-          : speaking.silence();
+          : event === "back"
+            ? await speaking.back()
+            : speaking.silence();
     return NextResponse.json({ success: true, cue });
   } catch (error) {
     console.error(`Failed to handle ${event}: ${errorKind(error)}`);
