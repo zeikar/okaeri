@@ -145,7 +145,11 @@ export function useCompanion({
         // Started first, because trying the local voice can take as long as
         // loading its model. Awaited below; a failure before that must not
         // also surface as an unhandled rejection.
-        const ttsPlayerReady = loadTTSPlayer(ttsTrial.signal);
+        // The page's `lang` is hers (layout.tsx).
+        const ttsPlayerReady = loadTTSPlayer(
+          ttsTrial.signal,
+          document.documentElement.lang,
+        );
         ttsPlayerReady.catch(() => {});
 
         // Loaded on the client only: the Iki renderer reaches for browser
@@ -476,11 +480,13 @@ export function useCompanion({
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [entered, speakIfCued]);
 
-  const idle = ready && entered && visible && !waiting && !audioActive;
+  const idle =
+    ready && entered && visible && !waiting && !audioActive && !typing;
 
   // Open, visible and quiet for SILENCE_MS: the server decides whether she
-  // says something (its interval and the unanswered cap). Any line, or her
-  // speaking, rearms it.
+  // says something (its interval and the unanswered cap). Any line, her
+  // speaking, or the user writing to her rearms it, so she never breaks a
+  // silence the user is filling.
   useEffect(() => {
     if (!idle) return;
     const timer = setTimeout(() => {

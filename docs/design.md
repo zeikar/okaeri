@@ -364,9 +364,10 @@ whatever the toggle says.
 G is 30 minutes, M 10 and K 2. A tab come back to is decided like an entry,
 with the visit's last line counting as contact; the visit goes on, so its
 held lines stay. The browser sends a silence tick after M minutes visible
-and idle; the server checks the interval itself, from the visit's last line
-or cue, and counts her cued lines (the greeting too) since the user's last
-line against K. She stays quiet while a close is running. A quiet tick is
+and idle, the user not writing to her (the wait is held while a draft is in
+the focused field, and starts over when it goes); the server checks the
+interval itself, from the visit's last line or cue, and counts her cued
+lines (the greeting too) since the user's last line against K. She stays quiet while a close is running. A quiet tick is
 when closes stopped at entry, or failed, are retried, since the model is
 free then. A return doesn't raise again a thread her unanswered greeting
 already raised. The browser also drops a cue that arrives while the tab is
@@ -401,7 +402,8 @@ were deleted.
 
 Status: the first three are fixed in `@charivo/core` 0.45 and
 `@charivo/llm` 0.18, and the fourth in core 0.46 and llm 0.19, which okaeri
-uses. The fifth was dropped, and the last is still open.
+uses. The fifth was dropped, and the last is fixed in `@charivo/tts` 0.13,
+which okaeri uses too.
 
 - OpenAI provider: no `baseURL`, temperature 0 can't be sent
   (`temperature || 0.7`), a fixed 30-second timeout.
@@ -415,9 +417,11 @@ uses. The fifth was dropped, and the last is still open.
   is right. Her caption shows the line at `performance:start`, before TTS, so
   it was read; and while TTS is down, rolling each one back would leave the
   model none of her answers.
-- The Web Speech player, the fallback when local TTS is down, never sets
-  `utterance.lang`, so a browser in another language than hers may read her
-  lines with the wrong voice. Not yet checked in a browser.
+- The Web Speech player, the fallback when local TTS is down, never set
+  `utterance.lang`, so a browser in another language than hers read her
+  lines with its own voice. Fixed in `@charivo/tts` 0.13: the page hands the
+  player her language, and the browser picks a voice for it when the system
+  has one.
 
 Each fix was checked through the whole path: a local reply that takes more
 than 30 seconds arrives, and an interrupt frees the server. Whether an

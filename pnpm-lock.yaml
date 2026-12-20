@@ -21,11 +21,11 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0
       '@charivo/server':
-        specifier: ^0.13.2
-        version: 0.13.2(ws@8.23.3)
+        specifier: ^0.13.3
+        version: 0.13.3(ws@8.23.3)
       '@charivo/tts':
-        specifier: ^0.12.2
-        version: 0.12.2(ws@8.23.3)
+        specifier: ^0.13.0
+        version: 0.13.0(ws@8.23.3)
       next:
         specifier: 15.5.9
         version: 15.5.9(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
@@ -95,15 +95,15 @@ packages:
   '@charivo/render@0.14.4':
     resolution: {integrity: sha512-ZHhGtcLDEmlL+AEXjbUxdTrPg5RHNR5d0T7K2lXKDNEb2HRkPgCBAaKor+lXDh89J76webRjUx1CcYtLrWzoLw==}
 
-  '@charivo/server@0.13.2':
-    resolution: {integrity: sha512-xVILlGPpYau7vSkY/k4DFzT40neuzrzf+6wUJt8c3qwR1GQpAUquvEZXKqGSDoaKOagU5PJfa9KSYXBcYvEGSQ==}
+  '@charivo/server@0.13.3':
+    resolution: {integrity: sha512-JWSJVitnxX/6SFR0qBAIH1NaldWze0xGwdQYImbHI9MEZdeNqGjR8tdbTdHZ/R2W2qis9wFTv3tlgxh82vdEqQ==}
 
   '@charivo/stt@0.11.12':
     resolution: {integrity: sha512-swGQIiJXi4L/4i/sRGBOEDYVTOLcMGGXfn9NbO2pgzAE3Po7dCQh1XqFzS5g+EJxm+z6yy49nX8HHAxnOzBwRQ==}
     engines: {node: '>=22.0.0'}
 
-  '@charivo/tts@0.12.2':
-    resolution: {integrity: sha512-2CT2OhDKSUgN5aT2QqW1rnMH5Cmw0QyAPMhrR7vTilNxyQF9soTQsGO9S7DbXchSTxnydIJyW/LXEVfhR87jKg==}
+  '@charivo/tts@0.13.0':
+    resolution: {integrity: sha512-7j6r/XTt/7s8FxQpfNxKiHMUPfMLmAUaI/Klc2YHHS/ZxxkFHxHpYBofcWjIXsIMac89xBDngFXraJWt4mBGwg==}
     engines: {node: '>=22.0.0'}
 
   '@csstools/color-helpers@5.1.0':
@@ -2614,12 +2614,12 @@ snapshots:
     dependencies:
       '@charivo/core': 0.46.0
 
-  '@charivo/server@0.13.2(ws@8.23.3)':
+  '@charivo/server@0.13.3(ws@8.23.3)':
     dependencies:
       '@charivo/core': 0.46.0
       '@charivo/llm': 0.19.1(ws@8.23.3)
       '@charivo/stt': 0.11.12(ws@8.23.3)
-      '@charivo/tts': 0.12.2(ws@8.23.3)
+      '@charivo/tts': 0.13.0(ws@8.23.3)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-node'
       - '@smithy/hash-node'
@@ -2642,7 +2642,7 @@ snapshots:
       - ws
       - zod
 
-  '@charivo/tts@0.12.2(ws@8.23.3)':
+  '@charivo/tts@0.13.0(ws@8.23.3)':
     dependencies:
       '@charivo/core': 0.46.0
       openai: 7.77.0(ws@8.23.3)

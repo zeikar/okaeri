@@ -24,7 +24,7 @@ afterEach(() => {
 describe("loadTTSPlayer", () => {
   it("streams from the local voice when a trial line comes back", async () => {
     trial.mockImplementation(async () => new Response("pcm"));
-    await loadTTSPlayer(new AbortController().signal);
+    await loadTTSPlayer(new AbortController().signal, "ko");
     expect(remote.mock.calls).toEqual([
       [{ apiEndpoint: "/api/tts", streaming: true }],
     ]);
@@ -54,8 +54,9 @@ describe("loadTTSPlayer", () => {
     ],
   ])("uses Web Speech when the trial line %s", async (_, answer) => {
     trial.mockImplementation(answer);
-    await loadTTSPlayer(new AbortController().signal);
+    await loadTTSPlayer(new AbortController().signal, "ko");
     expect(web).toHaveBeenCalledTimes(1);
+    expect(web).toHaveBeenCalledWith({ lang: "ko" });
     expect(remote).not.toHaveBeenCalled();
   });
 
@@ -70,7 +71,7 @@ describe("loadTTSPlayer", () => {
         ),
     );
     const page = new AbortController();
-    const loading = loadTTSPlayer(page.signal);
+    const loading = loadTTSPlayer(page.signal, "ko");
     expect(timeout).toHaveBeenCalledWith(TRIAL_TIMEOUT_MS);
     page.abort();
     await loading;

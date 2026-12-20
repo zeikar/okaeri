@@ -4,14 +4,21 @@ const ENDPOINT = "/api/tts";
 /** Long enough for the server to load its model, which took up to 13 s. */
 export const TRIAL_TIMEOUT_MS = 25_000;
 
-/** The player for this page load: the local voice if it works, else Web Speech. */
-export async function loadTTSPlayer(signal: AbortSignal): Promise<TTSPlayer> {
+/**
+ * The player for this page load: the local voice if it works, else Web
+ * Speech, told her language (a BCP 47 tag) so the browser picks a voice for
+ * it rather than for its own.
+ */
+export async function loadTTSPlayer(
+  signal: AbortSignal,
+  lang: string,
+): Promise<TTSPlayer> {
   if (await localVoiceWorks(signal)) {
     const { createRemoteTTSPlayer } = await import("@charivo/tts/remote");
     return createRemoteTTSPlayer({ apiEndpoint: ENDPOINT, streaming: true });
   }
   const { createWebTTSPlayer } = await import("@charivo/tts/web");
-  return createWebTTSPlayer();
+  return createWebTTSPlayer({ lang });
 }
 
 /**
