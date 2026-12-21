@@ -14,6 +14,16 @@ export const RETURN_CUE =
 export const RETURN_WITH_THREAD_CUE =
   'The user has just come back. In one or two short lines in the language you usually speak, welcome them back and ask about the thing under "Bring up now"; if nothing is there, just welcome them back.';
 
+/**
+ * Put before a return's cue after a long absence, which she otherwise greets
+ * like one of days. Only when it is so: as a condition in the cue itself it
+ * would weigh on every greeting.
+ */
+export const LONG_AWAY =
+  "The user was away for a while: say so as you welcome them back. ";
+export const VERY_LONG_AWAY =
+  "The user was away for a long while: say so as you welcome them back. ";
+
 /** The user has been quiet a while with the app open. */
 export const SILENCE_CUE =
   "The user has been quiet for a while with you open. Say one short, light thing in the language you usually speak: a small thought, or something from what you remember if it fits. Don't press them to answer.";

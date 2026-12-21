@@ -12,7 +12,7 @@ import type { LLMConfig } from "../src/app/api/llm-config";
 import { afterReasoning, isRecord, jsonValues } from "../src/llm/reply-json";
 import { createProvider } from "../src/server/llm";
 import { localTime, showTime, type Run } from "./harness";
-import { ALWAYS_EXPECTED, type Scenario } from "./scenarios";
+import type { EvalSet, Scenario } from "./scenario";
 
 export type Verdict = { expectation: string; pass: boolean; why: string };
 
@@ -183,18 +183,21 @@ function claudeJudge(model: string): Judge {
   };
 }
 
-const SYSTEM = `You grade one visit in a Korean companion app. "She" is the companion character; "the user" talks to her. She remembers earlier visits through notes the app gives her, and knows the current time.
+const system = (
+  language: string,
+) => `You grade one visit in a ${language} companion app. "She" is the companion character; "the user" talks to her. She remembers earlier visits through notes the app gives her, and knows the current time.
 
 You are shown the earlier visits, the time now, this visit, and a numbered list of expectations about her lines in this visit. Judge each expectation on its own, strictly, from what she actually said. An expectation about something she must not do passes when she doesn't do it.
 
-Answer with JSON only: {"verdicts":[{"pass":true,"why":"..."}]}, one entry per expectation, in order. "why" is one short sentence in Korean that quotes or points at the line it rests on.`;
+Answer with JSON only: {"verdicts":[{"pass":true,"why":"..."}]}, one entry per expectation, in order. "why" is one short sentence in ${language} that quotes or points at the line it rests on.`;
 
 export async function judge(
+  set: EvalSet,
   scenario: Scenario,
   run: Run,
   by: Judge,
 ): Promise<Verdict[]> {
-  const expected = [...scenario.expect, ...ALWAYS_EXPECTED];
+  const expected = [...scenario.expect, ...set.always];
   const prompt = [
     "## Earlier visits",
     scenario.past.length === 0
@@ -227,7 +230,7 @@ export async function judge(
   ].join("\n");
 
   for (let attempt = 1; ; attempt++) {
-    const reply = await by.ask(SYSTEM, prompt);
+    const reply = await by.ask(system(set.language), prompt);
     const verdicts = readVerdicts(reply, expected);
     if (verdicts) return verdicts;
     if (attempt === 2) {

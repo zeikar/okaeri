@@ -1,5 +1,5 @@
 /**
- * Runs one scenario (scenarios.ts) the way the app runs: the server's own
+ * Runs one scenario (scenario.ts) the way the app runs: the server's own
  * app on a database in memory and a clock of its own, and Charivo's brain,
  * headless, in place of the browser. Her lines come from the configured
  * model, through the prompt the chat route builds.
@@ -28,7 +28,7 @@ import {
 import { createApp, type App } from "../src/server/app";
 import { createProvider } from "../src/server/llm";
 import { turnPrompt } from "../src/server/turn-prompt";
-import type { Scenario } from "./scenarios";
+import type { EvalSet, Scenario } from "./scenario";
 
 const MINUTE = 60_000;
 
@@ -64,7 +64,11 @@ function checkOpens(app: App, scenario: Scenario): void {
   for (const { about, date } of scenario.opens) {
     if (
       !threads.some(
-        (t) => t.date === date && about.some((word) => t.text.includes(word)),
+        (t) =>
+          t.date === date &&
+          about.some((word) =>
+            t.text.toLowerCase().includes(word.toLowerCase()),
+          ),
       )
     ) {
       const found = threads
@@ -77,15 +81,11 @@ function checkOpens(app: App, scenario: Scenario): void {
   }
 }
 
-/**
- * Her greeting in a scripted visit, by its cue; the model writes only this
- * visit's. The user's scripted lines don't answer it, so a raised thread is
- * asked about only vaguely.
- */
-function scriptedGreeting(cue: string): string {
-  if (cue === FIRST_MEETING_CUE) return "안녕! 나 카에리야, 반가워.";
-  if (cue.endsWith(RETURN_WITH_THREAD_CUE)) return "왔구나! 그건 어떻게 됐어?";
-  return "왔구나!";
+/** Her greeting in a scripted visit, by its cue. */
+function scriptedGreeting(cue: string, { greetings }: EvalSet): string {
+  if (cue === FIRST_MEETING_CUE) return greetings.firstMeeting;
+  if (cue.endsWith(RETURN_WITH_THREAD_CUE)) return greetings.withThread;
+  return greetings.plain;
 }
 /** How long one scripted line takes, hers included. */
 const LINE_MS = 80_000;
@@ -94,6 +94,7 @@ const LINE_MS = 80_000;
  * Plays `scenario` into `run`, which keeps what got done if it fails partway.
  */
 export async function runScenario(
+  set: EvalSet,
   scenario: Scenario,
   config: LLMConfig,
   run: Run,
@@ -122,7 +123,7 @@ export async function runScenario(
       });
       const cue = await app.speaking.enter();
       if (cue !== null) {
-        script.push(scriptedGreeting(cue));
+        script.push(scriptedGreeting(cue, set));
         await say(app, brain, { kind: "direction", text: cue });
         clock.now += LINE_MS;
       }

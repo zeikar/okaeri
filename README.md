@@ -86,14 +86,17 @@ speaks English; for Kaeri, who speaks Korean, set `OKAERI_CHARACTER=okaeri` in
 Checks: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`,
 `pnpm build`.
 
-`pnpm eval` plays the evaluation set, 28 Korean scenarios in
-[eval/scenarios.ts](./eval/scenarios.ts), with Kaeri, against the configured
+`pnpm eval` plays the evaluation sets, 28 scenarios for each character, in
+the language she speaks: Stella's in English
+([eval/stella.ts](./eval/stella.ts)) and Kaeri's in Korean
+([eval/kaeri.ts](./eval/kaeri.ts)). It plays them against the configured
 model and has a model judge her lines: the same one by default, since a run
 then needs nothing more, or another, which grades less leniently
 (`OKAERI_EVAL_JUDGE*` in [.env.example](./.env.example)). It makes real calls,
-about 130 a run, so it is not part of `pnpm test`. The report, with what she
-remembered and was told for each line, goes to `.data/eval/`;
-`pnpm eval -t <name>` runs only the scenarios whose name matches.
+about 130 a set, so it is not part of `pnpm test`. The report, with what she
+remembered and was told for each line, goes to `.data/eval/`.
+`pnpm eval stella` or `pnpm eval kaeri` runs one set, and adding `-t <name>`
+only its scenarios whose name matches.
 
 The design, and why it is so, is in [docs/design.md](./docs/design.md).
 

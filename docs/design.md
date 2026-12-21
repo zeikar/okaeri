@@ -16,8 +16,8 @@ one, not ikiru's Ikumi. Kaeri's model is a placeholder Iki character until
 she is designed. Everything about a character is one folder under `characters/`, a
 `character.json` and its model, which `OKAERI_CHARACTER` picks, so one can
 be swapped in without touching code. Two ship: Stella (`stella`, the
-default), who speaks English, and Kaeri (`okaeri`), who speaks Korean and is
-the one the evaluation set is written for. The folder's name is her
+default), who speaks English, and Kaeri (`okaeri`), who speaks Korean; each
+has an evaluation set (4.8). The folder's name is her
 `characterId`: a character is replaced in place, in its folder, so memory
 carries over, and another character remembers on its own.
 
@@ -356,7 +356,9 @@ hours ago, counted from its session's end, not from a late close. Those stay
 in her context as open threads, so she can still wish the user luck. The cue tells her to ask about the thread under "Bring up
 now", or just to welcome the user back when her context has none (it was
 deleted or closed meanwhile). The time of day and the time passed reach
-her through her context (3), not the policy. The wait for a running close is ten seconds,
+her through her context (3), not the policy, but for one thing: after a week
+or more without contact the cue says so, since she otherwise greeted three
+weeks like three days. The wait for a running close is ten seconds,
 and only when she is going to speak; the visit route answers the entry with
 the cue, and the browser drops it if the user typed meanwhile. The settings
 sheet has the toggle, kept in SQLite; `OKAERI_SPEAK_FIRST=off` keeps it off
@@ -451,10 +453,11 @@ and fog are drawn past the window, and her situation says the weather, to
 mention only when it fits. Unset, nothing leaves the machine and the sky is
 clear.
 
-### 4.8 The evaluation set
+### 4.8 The evaluation sets
 
-A few dozen Korean scenarios, for Kaeri, run against a real model, scoring
-whether she uses what she remembers when she should, doesn't when she
+A few dozen scenarios for each character, the same ones in the language she
+speaks (Stella's in English, Kaeri's in Korean), run against a real model,
+scoring whether she uses what she remembers when she should, doesn't when she
 shouldn't, invents nothing, and keeps time straight (how long it has been,
 what is past). It costs paid calls, so it runs only when asked, not with
 `pnpm test`. It is `pnpm eval` (`eval/`). Each scenario scripts earlier visits, both

@@ -38,7 +38,7 @@ Rules:
 - sourceTurnId is the id of the new user line the item comes from. Never cite a context line or a character line.
 - When a new line changes a known note (they moved, changed jobs), update that note instead of adding one that contradicts it. When it says a known note is no longer true, retract it. targetId is the known note's id. Never update or retract a note dated after the line.
 - Don't add what a known note already says.
-- text is one short sentence about the user, in the language the user writes in. Write a date as a date, using the line's time, never as "tomorrow".
+- text is one short sentence about the user, in the same language as the line it comes from: an English line gives an English note, a Korean line a Korean one, and so on. Never translate. Write a date as a date, using the line's time, never as "tomorrow".
 - importance is 0.9 for who they are and the people close to them, 0.6 for likes and plans, 0.3 for passing details.
 - When nothing is worth remembering, reply {"items": []}.`;
 

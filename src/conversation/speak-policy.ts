@@ -6,9 +6,11 @@
 import {
   BACK_CUE,
   FIRST_MEETING_CUE,
+  LONG_AWAY,
   RETURN_CUE,
   RETURN_WITH_THREAD_CUE,
   SILENCE_CUE,
+  VERY_LONG_AWAY,
 } from "./cues";
 
 export type PolicyThread = {
@@ -47,6 +49,10 @@ export type EntryDecision =
  */
 export const JUST_HERE_MS = 10 * 60_000;
 
+/** Away this long is "a while", and VERY_LONG_AWAY_MS "a long while". */
+export const LONG_AWAY_MS = 7 * 24 * 60 * 60_000;
+export const VERY_LONG_AWAY_MS = 3 * LONG_AWAY_MS;
+
 export function decideEntry(view: EntryView): EntryDecision {
   if (!view.speakFirst) return { kind: "quiet", reason: "off" };
   if (
@@ -63,13 +69,22 @@ export function decideEntry(view: EntryView): EntryDecision {
     view.lastEntryAt ?? -Infinity,
     view.lastLineAt ?? -Infinity,
   );
-  if (view.now - lastContact < JUST_HERE_MS) {
-    return { kind: "quiet", reason: "just-here" };
-  }
+  const away = view.now - lastContact;
+  if (away < JUST_HERE_MS) return { kind: "quiet", reason: "just-here" };
+  const absence =
+    away >= VERY_LONG_AWAY_MS
+      ? VERY_LONG_AWAY
+      : away >= LONG_AWAY_MS
+        ? LONG_AWAY
+        : "";
   const thread = pickThread(view.threads, view.today, view.now);
   return thread
-    ? { kind: "greet", cue: RETURN_WITH_THREAD_CUE, threadId: thread.id }
-    : { kind: "greet", cue: RETURN_CUE, threadId: null };
+    ? {
+        kind: "greet",
+        cue: absence + RETURN_WITH_THREAD_CUE,
+        threadId: thread.id,
+      }
+    : { kind: "greet", cue: absence + RETURN_CUE, threadId: null };
 }
 
 /** A thread opened less than this ago was just talked about. */
