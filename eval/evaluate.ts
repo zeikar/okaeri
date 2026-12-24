@@ -23,8 +23,8 @@ type Outcome = {
 
 /** Declares the set's tests; one set per test file, which has its own env. */
 export function evaluate(set: EvalSet): void {
-  // Next reads it for the app; here it is read the same way, without
-  // overriding what the shell already set.
+  // The app's main process reads it in dev; here it is read the same way,
+  // without overriding what the shell already set.
   if (existsSync(".env.local")) process.loadEnvFile(".env.local");
   // The set is written for one character, whichever is set for the app.
   process.env.OKAERI_CHARACTER = set.character;

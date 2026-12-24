@@ -1,5 +1,3 @@
-"use client";
-
 import {
   useCallback,
   useState,
@@ -33,7 +31,7 @@ export function Scene({
   room?: Room;
   /** Where the user is, when `OKAERI_LOCATION` is set; else a clear sky. */
   weather: Weather | null;
-  /** Unset until the page has mounted: the server doesn't know the hour. */
+  /** Unset until the page has mounted and read the clock. */
   now: Date | null;
   children: ReactNode;
 }) {
@@ -46,7 +44,7 @@ export function Scene({
     if (img.naturalWidth && img.naturalHeight) {
       setRatio(img.naturalWidth / img.naturalHeight);
     } else {
-      // Settled before the page hydrated, so onError never came.
+      // Complete and without a size: it failed, whether or not onError ran.
       setRoomFailed(true);
     }
   }, []);
@@ -135,13 +133,12 @@ export function Scene({
             }}
           >
             {/* A plain img: the route serves it, and CSS sizes it to cover. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={BACKGROUND_URL}
               alt=""
               className="absolute inset-0 size-full"
-              // An image that loaded before the page hydrated fires no load
-              // event, so it is measured when it mounts as well.
+              // An image already loaded when it mounts, from the cache, is
+              // measured at once.
               ref={measure}
               onLoad={(event) => measure(event.currentTarget)}
               onError={() => setRoomFailed(true)}

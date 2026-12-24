@@ -1,5 +1,3 @@
-"use client";
-
 import type { Character } from "@charivo/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -15,19 +13,12 @@ import { SettingsSheet } from "./SettingsSheet";
  * message input and the settings sheet.
  */
 export function Companion({
-  character: given,
+  character,
   room,
 }: {
   character: Character;
   room?: Room;
 }) {
-  // The server hands over a new object at each render of the page (a dev
-  // reload of a module it imports), and the stage is rebuilt for a new one:
-  // the same character, in a new object, keeps the one there is.
-  const [character, setCharacter] = useState(given);
-  if (given !== character && !sameCharacter(given, character)) {
-    setCharacter(given);
-  }
   const canvasContainerRef = useRef<HTMLDivElement>(null);
   const [camera, setCamera] = useCameraSetting();
   const companion = useCompanion({ canvasContainerRef, character, camera });
@@ -149,8 +140,8 @@ export function Companion({
 
 /**
  * The time, updated as each minute turns and when the page is looked at again
- * (a background tab's timers run late); unset on the server and the first
- * render, which don't know the user's hour.
+ * (a background tab's timers run late); unset on the first render, before
+ * the clock is read.
  */
 function useNow(): Date | null {
   const [now, setNow] = useState<Date | null>(null);
@@ -229,8 +220,4 @@ function formatNow(now: Date): string {
     hour: "numeric",
     minute: "2-digit",
   });
-}
-
-function sameCharacter(a: Character, b: Character): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
 }

@@ -1,10 +1,7 @@
 /**
  * The server's long-lived state: the database and what runs on it. Server-only.
  *
- * Built once per process on first use. It is kept on `globalThis` because the
- * dev server reloads route modules, and each reload would otherwise open the
- * file again and start a second idle timer. The flip side: an edit to what
- * is built here applies only after the dev server restarts.
+ * Built once per process on first use.
  */
 import type { DatabaseSync } from "node:sqlite";
 
@@ -60,12 +57,11 @@ const realTimers: Timers = {
   },
 };
 
-const APP_KEY = Symbol.for("okaeri.app");
+let built: App | undefined;
 
 export function getApp(): App {
-  const holder = globalThis as { [APP_KEY]?: App };
-  holder[APP_KEY] ??= createApp({ weather: weatherFromEnv() });
-  return holder[APP_KEY];
+  built ??= createApp({ weather: weatherFromEnv() });
+  return built;
 }
 
 export type AppOptions = {

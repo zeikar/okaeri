@@ -1,8 +1,7 @@
 node_modules/
-.next/
 /out/
+/dist/
 coverage/
 pnpm-lock.yaml
 *.md
-public/
 .playwright-mcp/

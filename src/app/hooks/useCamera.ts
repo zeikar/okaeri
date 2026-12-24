@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useRef, useState } from "react";
 import type { GazeCoordinates } from "@charivo/core";
 // A type only: MediaPipe itself loads when the camera is first turned on.

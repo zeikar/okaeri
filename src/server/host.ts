@@ -16,7 +16,7 @@ export type Host = {
 let current: Host = {
   resourcesDir: process.cwd(),
   databasePath: join(process.cwd(), ".data", "okaeri.db"),
-  // Read on each call: the dev server and tests change it as they run.
+  // Read on each call: tests and `pnpm eval` change it as they run.
   env: () => process.env,
 };
 

@@ -78,20 +78,19 @@ export class CharacterError extends Error {
   override name = "CharacterError";
 }
 
-const CHARACTER_KEY = Symbol.for("okaeri.character");
+let loaded: CharacterConfig | undefined;
 
 /**
  * The app's character: the one `OKAERI_CHARACTER` named when it was first
- * asked for, for the life of the process. The dev server reloads `.env*` as
- * it runs, and her page, her voice and her memory's scope must not part ways
- * when it does; a changed folder or setting applies after a restart. A
+ * asked for, for the life of the process. Her page, her voice and her
+ * memory's scope must not part ways, so a changed folder or setting applies
+ * after a restart. A
  * folder that failed to load is read again next time, so fixing it is
  * enough.
  */
 export function getCharacter(): CharacterConfig {
-  const holder = globalThis as { [CHARACTER_KEY]?: CharacterConfig };
-  holder[CHARACTER_KEY] ??= loadCharacter();
-  return holder[CHARACTER_KEY];
+  loaded ??= loadCharacter();
+  return loaded;
 }
 
 /** Reads and checks the character `OKAERI_CHARACTER` names in `env`. */

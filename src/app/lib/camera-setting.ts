@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useSyncExternalStore } from "react";
 
 /**
@@ -29,8 +27,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 export function useCameraSetting(): [boolean, (on: boolean) => void] {
-  // Off on the server, so the page renders the same before it hydrates.
-  const on = useSyncExternalStore(subscribe, read, () => false);
+  const on = useSyncExternalStore(subscribe, read);
   const set = useCallback((next: boolean) => {
     try {
       if (next) localStorage.setItem(KEY, "on");

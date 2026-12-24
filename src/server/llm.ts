@@ -28,7 +28,7 @@ export function createProvider({
   });
 }
 
-// Since this module was loaded, so a dev-server reload of it starts over.
+// Since this process started.
 let totalTokens = 0;
 
 function logUsage(usage: LLMUsage): void {

@@ -1,21 +1,24 @@
 {
   "name": "okaeri",
   "version": "0.1.0",
+  "description": "An AI companion who remembers yesterday.",
+  "author": "zeikar",
+  "productName": "okaeri",
   "private": true,
   "main": "./out/main/index.js",
   "scripts": {
-    "dev": "next dev --turbopack -p 3003 --hostname 127.0.0.1",
-    "build": "next build --turbopack",
-    "start": "next start -p 3003 --hostname 127.0.0.1",
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "eval": "TZ=Asia/Seoul vitest run -c vitest.eval.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "tts": "uvx --python 3.12 --from 'mlx-audio[server]==0.6.9' mlx_audio.server --host 127.0.0.1 --port 8000 --allowed-origins http://127.0.0.1:3003 --log-dir /tmp/okaeri-tts"
+    "tts": "uvx --python 3.12 --from 'mlx-audio[server]==0.6.9' mlx_audio.server --host 127.0.0.1 --port 8000 --allowed-origins app://okaeri --log-dir /tmp/okaeri-tts"
   },
-  "dependencies": {
+  "devDependencies": {
     "@charivo/core": "^0.46.0",
     "@charivo/llm": "^0.19.1",
     "@charivo/render": "^0.14.4",
@@ -23,12 +26,6 @@
     "@charivo/server": "^0.13.3",
     "@charivo/tts": "^0.13.0",
     "@mediapipe/tasks-vision": "1.4.0",
-    "next": "15.5.9",
-    "react": "19.1.0",
-    "react-dom": "19.1.0"
-  },
-  "devDependencies": {
-    "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^22",
     "@types/react": "^19",
@@ -37,11 +34,14 @@
     "electron": "^45.8.2",
     "electron-vite": "^5.0.0",
     "eslint": "^9",
-    "eslint-config-next": "15.5.3",
+    "eslint-plugin-react-hooks": "^5.2.0",
     "jsdom": "^24.1.3",
     "prettier": "3.6.2",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
     "tailwindcss": "^4",
     "typescript": "^5",
+    "typescript-eslint": "^8.76.0",
     "vite": "^7.2.6",
     "vitest": "^2.1.9"
   },
