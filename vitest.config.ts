@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from "vitest/config";
+import { configDefaults, defineConfig, type Plugin } from "vitest/config";
 
 /**
  * vite-node 2.1.x strips the `node:` prefix from built-ins missing from Node's
@@ -30,6 +30,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
+    // Playwright's (`pnpm test:e2e`).
+    exclude: [...configDefaults.exclude, "e2e/**"],
   },
   // postcss.config.mjs is Tailwind for the page's build; tests load no CSS.
   css: { postcss: { plugins: [] } },
