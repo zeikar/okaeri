@@ -3,6 +3,7 @@
  * for the sky in her window and for her to know. Only with
  * `OKAERI_LOCATION` set: unset, nothing is sent anywhere. Server-only.
  */
+import { host } from "./host";
 
 /** What the sky is doing, coarse enough to draw. */
 export type Sky =
@@ -45,7 +46,7 @@ const FETCH_TIMEOUT_MS = 4_000;
  * isn't one is an error, so a typo doesn't turn the weather off unseen.
  */
 export function readLocation(
-  env: Record<string, string | undefined> = process.env,
+  env: Record<string, string | undefined> = host().env(),
 ): Location | null {
   const raw = env.OKAERI_LOCATION?.trim();
   if (!raw) return null;

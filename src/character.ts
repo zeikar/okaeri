@@ -11,8 +11,8 @@ import {
   SYSTEM_MESSAGE_RESERVE_CHARS,
   TTS_INSTRUCTIONS_MAX_CHARS,
 } from "./app/api/chat-limits";
+import { host } from "./server/host";
 
-export const CHARACTERS_DIR = join(process.cwd(), "characters");
 export const DEFAULT_CHARACTER = "stella";
 
 export interface CharacterConfig {
@@ -96,8 +96,8 @@ export function getCharacter(): CharacterConfig {
 
 /** Reads and checks the character `OKAERI_CHARACTER` names in `env`. */
 export function loadCharacter(
-  env: Record<string, string | undefined> = process.env,
-  dir: string = CHARACTERS_DIR,
+  env: Record<string, string | undefined> = host().env(),
+  dir: string = join(host().resourcesDir, "characters"),
 ): CharacterConfig {
   const id = env.OKAERI_CHARACTER?.trim() || DEFAULT_CHARACTER;
   if (!ID.test(id)) {

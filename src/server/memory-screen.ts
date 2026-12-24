@@ -12,10 +12,11 @@ import { transaction } from "../db/sqlite";
 import type { MemoryScope } from "../memory/types";
 import type { MemoryView } from "../app/lib/memory-view";
 import type { App } from "./app";
+import { host } from "./host";
 
 /** `OKAERI_SPEAK_FIRST=off` (docs/design.md 4.3). */
 export function speakFirstLockedOff(): boolean {
-  return process.env.OKAERI_SPEAK_FIRST?.trim().toLowerCase() === "off";
+  return host().env().OKAERI_SPEAK_FIRST?.trim().toLowerCase() === "off";
 }
 
 /** The speaking-first toggle in the settings sheet; on until turned off. */

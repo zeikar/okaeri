@@ -1,8 +1,10 @@
 /**
- * The one LLM config every call uses (docs/design.md 3), read from the server's
- * environment: OpenAI by default, or any OpenAI-compatible server, such as a
- * local model, when `OKAERI_LLM_BASE_URL` is set.
+ * The one LLM config every call uses (docs/design.md 3), read from the host's
+ * settings (the environment by default): OpenAI by default, or any
+ * OpenAI-compatible server, such as a local model, when `OKAERI_LLM_BASE_URL`
+ * is set.
  */
+import { host } from "../../server/host";
 import { CHAT_OPENAI_MODEL, CLIENT_LLM_TIMEOUT_MS } from "./chat-limits";
 
 export interface LLMConfig {
@@ -36,7 +38,7 @@ export type LLMConfigResult =
   | { ok: false; error: string };
 
 export function readLLMConfig(
-  env: Record<string, string | undefined> = process.env,
+  env: Record<string, string | undefined> = host().env(),
 ): LLMConfigResult {
   const baseURL = env.OKAERI_LLM_BASE_URL?.trim() || undefined;
   const model = env.OKAERI_LLM_MODEL?.trim() || undefined;

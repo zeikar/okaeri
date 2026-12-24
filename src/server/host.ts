@@ -1,0 +1,29 @@
+/**
+ * What the process running her knows and the rest of the server can't: where
+ * her resources and database are, and which settings apply. Server-only.
+ */
+import { join } from "node:path";
+
+export type Host = {
+  /** Where `characters/`, `vision/` and `node_modules/` are. */
+  resourcesDir: string;
+  /** The database file; by default in the gitignored `.data/` folder. */
+  databasePath: string;
+  /** The settings, under the environment variables' names. */
+  env: () => Record<string, string | undefined>;
+};
+
+let current: Host = {
+  resourcesDir: process.cwd(),
+  databasePath: join(process.cwd(), ".data", "okaeri.db"),
+  // Read on each call: the dev server and tests change it as they run.
+  env: () => process.env,
+};
+
+export function host(): Host {
+  return current;
+}
+
+export function setHost(next: Host): void {
+  current = next;
+}

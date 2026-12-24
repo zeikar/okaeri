@@ -6,7 +6,6 @@
  * file again and start a second idle timer. The flip side: an edit to what
  * is built here applies only after the dev server restarts.
  */
-import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 
 import {
@@ -22,13 +21,11 @@ import { openDatabase } from "../db/sqlite";
 import { createLLMExtractor } from "../memory/llm-extractor";
 import { SqliteMemory } from "../memory/sqlite-memory";
 import type { Memory, MemoryScope } from "../memory/types";
+import { host } from "./host";
 import { Lease } from "./lease";
 import { speakFirstLockedOff, storedSpeakFirst } from "./memory-screen";
 import { closingLLM } from "./llm";
 import { readLocation, WeatherSource } from "./weather";
-
-/** The database file, in the gitignored `.data/` folder. */
-const DATABASE_PATH = join(process.cwd(), ".data", "okaeri.db");
 
 /** N in docs/design.md 4.1: a session ends this long after its last user line. */
 export const SESSION_IDLE_MS = 30 * 60_000;
@@ -102,7 +99,7 @@ function weatherFromEnv(): WeatherSource | null {
  * own, on a database in memory and a clock of its own.
  */
 export function createApp({
-  databasePath = DATABASE_PATH,
+  databasePath = host().databasePath,
   now = Date.now,
   timers = realTimers,
   speakFirst,
