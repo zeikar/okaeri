@@ -8,11 +8,9 @@ import { GET } from "./route";
 // The shipped character, whatever the shell sets.
 vi.stubEnv("OKAERI_CHARACTER", "");
 
-const get = () => GET(new Request("http://127.0.0.1:3003/api/character/model"));
-
 describe("GET /api/character/model", () => {
   it("serves the character's model from its folder", async () => {
-    const response = await get();
+    const response = await GET();
     expect(response.status).toBe(200);
     const body = new Uint8Array(await response.arrayBuffer());
     const file = readFileSync(

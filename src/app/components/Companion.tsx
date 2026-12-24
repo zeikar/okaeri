@@ -148,7 +148,7 @@ export function Companion({
 
 /**
  * The time, updated as each minute turns and when the page is looked at again
- * (a background tab's timers run late); unset on the first render, before
+ * (a hidden window's timers run late); unset on the first render, before
  * the clock is read.
  */
 function useNow(): Date | null {

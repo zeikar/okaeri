@@ -6,9 +6,8 @@
  * `system`/`user` turn, a `tool` turn without a `toolCallId`, ...) is
  * rejected here instead of reaching the provider.
  *
- * Size bounds live alongside it: this route proxies an unauthenticated caller
- * onto a paid key, so a payload that is merely *shaped* correctly is not enough
- * — see `chat-limits.ts`.
+ * Size bounds live alongside it: this route spends a paid key, so a payload
+ * that is merely *shaped* correctly is not enough — see `chat-limits.ts`.
  */
 import type { LLMMessage, LLMToolCall, ToolDefinition } from "@charivo/core";
 import {

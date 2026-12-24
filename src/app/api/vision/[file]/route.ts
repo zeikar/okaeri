@@ -39,7 +39,6 @@ export async function GET(request: Request) {
   const file = pathname.slice(pathname.lastIndexOf("/") + 1);
   const table = files();
   return serveFile(
-    request,
     Object.hasOwn(table, file) ? table[file] : undefined,
     "face detector file",
   );

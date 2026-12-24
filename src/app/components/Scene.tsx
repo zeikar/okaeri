@@ -29,7 +29,7 @@ export function Scene({
   children,
 }: {
   room?: Room;
-  /** Where the user is, when `OKAERI_LOCATION` is set; else a clear sky. */
+  /** Where the user is, when a location is set; else a clear sky. */
   weather: Weather | null;
   /** Unset until the page has mounted and read the clock. */
   now: Date | null;

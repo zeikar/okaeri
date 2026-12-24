@@ -24,7 +24,7 @@ const DETECT_EVERY_MS = 66;
 const LOST_AFTER_MS = 1_000;
 
 /**
- * The detector, made once and kept for the page: hiding the tab or turning
+ * The detector, made once and kept for the page: hiding the window or turning
  * the camera off stops the camera, not the 15 MB runtime and its GPU
  * context, which would be built anew each time. A failed load is tried again
  * the next time.

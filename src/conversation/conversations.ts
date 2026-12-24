@@ -149,7 +149,7 @@ export class Conversations {
 
       const open = this.openSession();
       if (pending.input_type === "user") {
-        // Its session closed meanwhile (the tab was left): too late to add.
+        // Its session closed meanwhile (the page was left): too late to add.
         if (pending.session_id !== null && open?.id === pending.session_id) {
           this.insertTurn(open.id, "assistant", pending.text, pending.at);
           return "session";
@@ -185,7 +185,7 @@ export class Conversations {
 
   /**
    * The app was opened. A session still open is from an earlier visit whose
-   * tab went without closing it; her lines nobody answered then are dropped.
+   * page went without closing it; her lines nobody answered then are dropped.
    */
   entered(): void {
     this.visitStartedAt = this.now();
@@ -200,7 +200,7 @@ export class Conversations {
     });
   }
 
-  /** The tab is going: its session ends now, and no turn of it will settle. */
+  /** The page is going: its session ends now, and no turn of it will settle. */
   left(): void {
     this.closeOpenSession();
     transaction(this.db, () => this.dropPendingReplies());

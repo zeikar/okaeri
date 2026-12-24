@@ -1,5 +1,5 @@
 /**
- * Bounds for the chat route, an unauthenticated proxy onto the user's OpenAI
+ * Bounds for the chat route, a proxy onto the user's OpenAI
  * key or a local model server (`llm-config.ts`), so the defence is shape: the
  * model comes from the server's config, never the request, and what one
  * request can carry is bounded. Only her own window reaches it, on

@@ -1,11 +1,10 @@
-import { readFile, stat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 
 /**
  * A file from this machine (her model and room, the camera's face detector).
  * `what` names it in the log and the error.
  */
 export async function serveFile(
-  request: Request,
   file: { path: string; type: string } | undefined,
   what: string,
 ): Promise<Response> {
@@ -13,24 +12,14 @@ export async function serveFile(
     return Response.json({ error: `No ${what} here` }, { status: 404 });
   }
   try {
-    const { size, mtimeMs } = await stat(file.path);
-    // Size and time together, matched exactly: a file swapped for one with
-    // an older time (`cp -p`, an archive) is still a different file.
-    const etag = `"${size}-${Math.floor(mtimeMs)}"`;
-    const headers = {
-      "Content-Type": file.type,
-      // Edited in place, a file shows on the next load; unchanged, the
-      // browser keeps its copy (the room is asked for twice, as the image
-      // and as the mask its tint is cut to; the detector is 15 MB).
-      "Cache-Control": "no-cache",
-      ETag: etag,
-      "X-Content-Type-Options": "nosniff",
-    };
-    if (request.headers.get("if-none-match") === etag) {
-      return new Response(null, { status: 304, headers });
-    }
-    const body = await readFile(file.path);
-    return new Response(body, { headers });
+    return new Response(await readFile(file.path), {
+      headers: {
+        "Content-Type": file.type,
+        // Edited in place, a file shows on the next load.
+        "Cache-Control": "no-cache",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   } catch (error) {
     console.error(`Failed to read the ${what}:`, error);
     return Response.json(

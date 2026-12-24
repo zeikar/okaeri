@@ -52,12 +52,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    // Stopping the line in the browser stops the synthesis too.
-    const speech = await localVoice().generateSpeechStream(
-      text,
-      { instructions },
-      request.signal,
-    );
+    // Stopping her line cancels the stream, and the synthesis with it.
+    const speech = await localVoice().generateSpeechStream(text, {
+      instructions,
+    });
     const { sampleRate, channels } = speech.format;
     // A failure after this point breaks the stream, which the player reports.
     return new Response(speech.body, {
@@ -69,7 +67,7 @@ export async function POST(request: Request) {
   } catch (error) {
     // One line, because a page load without the server, which is optional,
     // lands here too.
-    if (!request.signal.aborted) console.error(`Local TTS error: ${error}`);
+    console.error(`Local TTS error: ${error}`);
     return Response.json(
       { error: "Failed to generate speech" },
       { status: 502 },

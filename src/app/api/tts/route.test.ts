@@ -16,14 +16,12 @@ const pcm = (body: BodyInit) =>
 function post(
   body: unknown,
   headers: Record<string, string> = { "content-type": "application/json" },
-  signal?: AbortSignal,
 ) {
   return POST(
     new Request("http://127.0.0.1:3003/api/tts", {
       method: "POST",
       headers,
       body: typeof body === "string" ? body : JSON.stringify(body),
-      signal,
     }),
   );
 }
@@ -104,15 +102,6 @@ describe("POST /api/tts", () => {
   ])("answers 502 when the server %s", async (_, answer) => {
     upstream.mockImplementation(answer);
     expect((await post({ text: "Hi" })).status).toBe(502);
-  });
-
-  it("aborts the synthesis with the request", async () => {
-    const controller = new AbortController();
-    await post({ text: "Hi" }, undefined, controller.signal);
-    const { signal } = upstream.mock.calls[0]![1]!;
-    expect(signal!.aborted).toBe(false);
-    controller.abort();
-    expect(signal!.aborted).toBe(true);
   });
 
   it("cancels the synthesis when the response body is cancelled", async () => {

@@ -31,7 +31,7 @@ export type EntryView = {
   /** When she last greeted at entry; null if she never has. */
   lastEntryAt: number | null;
   /**
-   * The last line this visit (a tab come back to): it counts as contact too.
+   * The last line this visit (a window come back to): it counts as contact too.
    * Null at entry, which closes what came before.
    */
   lastLineAt: number | null;
@@ -45,7 +45,7 @@ export type EntryDecision =
 
 /**
  * Back this soon after the last conversation or greeting, she has already
- * said what there was to say: a reload, a tab closed by mistake.
+ * said what there was to say: a reload, a window closed by mistake.
  */
 export const JUST_HERE_MS = 10 * 60_000;
 
@@ -115,7 +115,7 @@ export function pickThread(
     .sort((a, b) => b.openedAt - a.openedAt)[0];
 }
 
-/** A tab hidden at least this long greets like an entry when it comes back (G). */
+/** A window hidden at least this long greets like an entry when it comes back (G). */
 export const RETURN_AFTER_MS = 30 * 60_000;
 /** Open, visible and silent this long, she may say something (M, under N). */
 export const SILENCE_MS = 10 * 60_000;

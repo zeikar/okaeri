@@ -44,7 +44,7 @@ export type App = {
   visit: string | null;
   /** The model calls in flight for her lines, by their input's id. */
   chats: Map<string, AbortController>;
-  /** The weather where the user is, when `OKAERI_LOCATION` is set. */
+  /** The weather where the user is, when a location is set. */
   weather: WeatherSource | null;
 };
 

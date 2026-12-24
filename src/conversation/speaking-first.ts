@@ -1,5 +1,5 @@
 /**
- * Speaking first (docs/design.md 4.3): at entry, when a tab comes back after
+ * Speaking first (docs/design.md 4.3): at entry, when a window comes back after
  * a while, when the camera sees the user come back, and after a silence.
  * Server-only.
  *
@@ -86,7 +86,7 @@ export class SpeakingFirst {
   }
 
   /**
-   * The tab came back after RETURN_AFTER_MS hidden: decided like an entry,
+   * The window came back after RETURN_AFTER_MS hidden: decided like an entry,
    * with this visit's last line counting as contact. The visit goes on: its
    * held lines and the threads raised in them stay.
    */
@@ -98,7 +98,7 @@ export class SpeakingFirst {
 
   /**
    * The camera saw the user come back after AWAY_MS out of its sight: away
-   * long enough, a greeting as when a tab comes back; else, a word noticing
+   * long enough, a greeting as when a window comes back; else, a word noticing
    * it. The visit goes on.
    */
   async back(stillVisiting = always): Promise<string | null> {

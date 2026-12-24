@@ -30,7 +30,6 @@ import {
   reportMoment,
   reportSettled,
 } from "../lib/server-reports";
-import { gateVoice, mayPlayAudio } from "../lib/audio-gate";
 import { loadTTSPlayer } from "../lib/tts-player";
 import { useCamera, type CameraStatus } from "./useCamera";
 
@@ -152,7 +151,6 @@ export function useCompanion({
     };
 
     const ttsTrial = new AbortController();
-    let removeGestureListeners = () => {};
 
     const setup = async () => {
       try {
@@ -213,7 +211,7 @@ export function useCompanion({
         // No await from here to the ready flag: once Charivo exists the
         // cleanup owns every manager through charivo.dispose(), and nothing
         // in between can be left half-built by a cleanup that runs mid-way.
-        const tts = gateVoice(createTTSManager(ttsPlayer));
+        const tts = createTTSManager(ttsPlayer);
         const instance = createCharivo({
           renderer: renderManager,
           brain,
@@ -234,33 +232,10 @@ export function useCompanion({
           setCaption(text);
         });
 
-        // Her voice opens now if the page may already play sound, else at
-        // the user's first click, tap or key on the page; until then her
-        // lines are captions only. Only an event the browser counts as a
-        // gesture opens it (not Escape or a lone Shift, not a touch's
-        // pointerdown), since contexts made outside one stay suspended.
-        const openVoice = () => {
-          removeGestureListeners();
-          tts.prepareAudio().catch((prepareError: unknown) => {
-            console.error("Failed to open her voice:", prepareError);
-            if (!disposed) setError(getErrorMessage(prepareError));
-          });
-        };
-        const onGesture = () => {
-          if (navigator.userActivation && !navigator.userActivation.isActive)
-            return;
-          openVoice();
-        };
-        if (mayPlayAudio()) openVoice();
-        else {
-          const events = ["pointerdown", "pointerup", "keydown"] as const;
-          for (const type of events)
-            window.addEventListener(type, onGesture, true);
-          removeGestureListeners = () => {
-            for (const type of events)
-              window.removeEventListener(type, onGesture, true);
-          };
-        }
+        tts.prepareAudio().catch((prepareError: unknown) => {
+          console.error("Failed to open her voice:", prepareError);
+          if (!disposed) setError(getErrorMessage(prepareError));
+        });
 
         stageRef.current = {
           brain,
@@ -283,7 +258,6 @@ export function useCompanion({
     return () => {
       disposed = true;
       ttsTrial.abort();
-      removeGestureListeners();
       stageRef.current = null;
       enteringRef.current = false;
       enteredRef.current = false;
@@ -513,10 +487,7 @@ export function useCompanion({
   // rather than its session N minutes later.
   useEffect(() => {
     if (!entered) return;
-    const onPageHide = (event: PageTransitionEvent) => {
-      // A page kept for back/forward comes back mid-visit with its stage
-      // as it was, so its session stays open.
-      if (event.persisted) return;
+    const onPageHide = () => {
       reportLeaving(tab).catch((reportError: unknown) => {
         console.error("Failed to report leaving:", reportError);
       });
