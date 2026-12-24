@@ -510,6 +510,11 @@ function SettingsForm({
             </label>
           ))}
         </li>
+        {provider === "local" && llm.keyStored && (
+          <li className="mt-2 text-[13px] leading-relaxed text-stone-500">
+            Saving a local server removes your saved OpenAI key.
+          </li>
+        )}
         {provider === "openai" ? (
           <Field
             id="openai-key"
