@@ -1,8 +1,11 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { app, BrowserWindow, session } from "electron";
+import { app, BrowserWindow, Menu, session, Tray } from "electron";
 
+import trayIcon from "../../resources/trayTemplate.png?asset";
+import { endCurrentVisit } from "../server/app";
+import { errorKind } from "../server/error-kind";
 import { setHost } from "../server/host";
 import { handleScheme, registerScheme } from "./protocol";
 import { isCameraAlone, isOwnPage, PAGE_URL } from "./renderer-trust";
@@ -15,6 +18,11 @@ if (!app.isPackaged) {
   app.setPath("userData", resolve(process.env.OKAERI_USER_DATA_DIR || ".data"));
   if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 }
+
+// One database, one of her: a second launch shows the first one's window. The
+// lock is per `userData`, so it is taken once that is set. `exit`, since after
+// a `quit` the rest of this file would still run.
+if (!app.requestSingleInstanceLock()) app.exit();
 
 setHost({
   resourcesDir: app.isPackaged ? process.resourcesPath : process.cwd(),
@@ -37,7 +45,42 @@ function openWindow(): void {
     if (!isOwnPage(event.url)) event.preventDefault();
   });
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  window.on("closed", leave);
   void window.loadURL(PAGE_URL);
+}
+
+function showWindow(): void {
+  const [window] = BrowserWindow.getAllWindows();
+  if (!window) return openWindow();
+  if (window.isMinimized()) window.restore();
+  window.show();
+}
+
+/**
+ * Ends the visit from here too, so a session's close never depends on the
+ * page's own report arriving. One that did has left no visit to end.
+ */
+function leave(): void {
+  try {
+    endCurrentVisit();
+  } catch (error) {
+    // The idle timer or the next entry closes that session (docs/design.md
+    // 4.1).
+    console.error(`Failed to end the visit: ${errorKind(error)}`);
+  }
+}
+
+// Kept for the app's life: a collected tray takes its icon with it.
+let tray: Tray | undefined;
+
+function addTray(): void {
+  tray = new Tray(trayIcon);
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: "Open okaeri", click: showWindow },
+      { label: "Quit okaeri", click: () => app.quit() },
+    ]),
+  );
 }
 
 /**
@@ -61,15 +104,17 @@ function guardPermissions(): void {
   );
 }
 
-// Without a listener Electron quits here. She stays: closing the window ends
-// the visit, and the conversation's close still has to run.
+// Without a listener Electron quits here. She stays in the tray: closing the
+// window ends the visit, and the conversation's close still has to run.
 app.on("window-all-closed", () => {});
+// A memory step in progress isn't waited for; the next entry retries it.
+app.on("before-quit", leave);
 
 void app.whenReady().then(() => {
   handleScheme();
   guardPermissions();
+  addTray();
   openWindow();
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) openWindow();
-  });
+  app.on("activate", showWindow);
+  app.on("second-instance", showWindow);
 });
