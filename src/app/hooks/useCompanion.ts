@@ -92,10 +92,13 @@ const MODEL_URL = "/api/character/model";
 export function useCompanion({
   canvasContainerRef,
   character,
+  configured,
   camera,
 }: {
   canvasContainerRef: RefObject<HTMLDivElement | null>;
   character: Character;
+  /** She has a model to talk with. Without one she isn't built, nor enters. */
+  configured: boolean;
   /** The user turned the camera on (the settings sheet). */
   camera: boolean;
 }): Companion {
@@ -125,7 +128,7 @@ export function useCompanion({
 
   useEffect(() => {
     const container = canvasContainerRef.current;
-    if (!container) return;
+    if (!container || !configured) return;
 
     // Iki sizes its drawing buffer to the canvas's CSS box, so the canvas
     // fills the stage's.
@@ -300,7 +303,7 @@ export function useCompanion({
         console.error("Failed to dispose Charivo:", disposeError);
       });
     };
-  }, [canvasContainerRef, character, tab]);
+  }, [canvasContainerRef, character, configured, tab]);
 
   // The server refused this page: its visit is over. She stops, and the page
   // goes back to its cover until it is reloaded.

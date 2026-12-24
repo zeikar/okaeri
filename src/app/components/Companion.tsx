@@ -15,13 +15,21 @@ import { SettingsSheet } from "./SettingsSheet";
 export function Companion({
   character,
   room,
+  configured,
 }: {
   character: Character;
   room?: Room;
+  /** Whether a model is chosen; until then she can't come in. */
+  configured: boolean;
 }) {
   const canvasContainerRef = useRef<HTMLDivElement>(null);
   const [camera, setCamera] = useCameraSetting();
-  const companion = useCompanion({ canvasContainerRef, character, camera });
+  const companion = useCompanion({
+    canvasContainerRef,
+    character,
+    configured,
+    camera,
+  });
   const loading = companion.status === "loading";
   const [settingsOpen, setSettingsOpen] = useState(false);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
@@ -75,12 +83,27 @@ export function Companion({
 
       {!companion.entered && (
         // Until she comes in by herself. Loaded, she waits only for the page
-        // to be looked at.
+        // to be looked at; with no model chosen, for the user to choose one.
         <div className="absolute inset-0 z-[25] flex items-center justify-center bg-ink/40 backdrop-blur-sm">
-          {loading && (
-            <p className="text-[15px] text-white/80">
-              {companion.error ? "Reload to try again." : "Loading…"}
-            </p>
+          {!configured ? (
+            <div className="flex flex-col items-center gap-4 px-5 text-center">
+              <p className="text-[15px] text-white/80">
+                {character.name} needs a model to talk with.
+              </p>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                className="rounded-full bg-white px-5 py-2 text-[14px] text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                Choose a model
+              </button>
+            </div>
+          ) : (
+            loading && (
+              <p className="text-[15px] text-white/80">
+                {companion.error ? "Reload to try again." : "Loading…"}
+              </p>
+            )
           )}
         </div>
       )}

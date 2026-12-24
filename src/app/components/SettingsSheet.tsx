@@ -9,8 +9,15 @@ import {
 import type { CameraStatus } from "../hooks/useCamera";
 import { changeMemory, type MemoryChange } from "../lib/memory-api";
 import { MAX_ITEM_CHARS, type MemoryView } from "../lib/memory-view";
+import { readSettings, saveSettings } from "../lib/settings-api";
+import type { SettingsDraft, SettingsView } from "../lib/settings-view";
 
-/** The camera setting, kept in this browser, and how the camera is doing. */
+const INPUT =
+  "rounded-full border border-stone-300 bg-white px-4 py-2 text-[14px] text-stone-800 placeholder:text-stone-400 focus:border-stone-500 focus:outline-none";
+const BUTTON =
+  "rounded-full bg-stone-800 px-4 py-2 text-[14px] text-white disabled:bg-stone-200 disabled:text-stone-400";
+
+/** The camera setting, kept with the page, and how the camera is doing. */
 export interface CameraControl {
   on: boolean;
   status: CameraStatus;
@@ -18,11 +25,11 @@ export interface CameraControl {
 }
 
 /**
- * The settings sheet: her speaking first and the camera, then the memory
- * screen (docs/design.md 4.5). A sheet over the stage, so opening it doesn't
- * end the visit. Everything she is given from earlier
- * conversations is listed here, and each piece can be deleted; a deletion
- * is out of her next line.
+ * The settings sheet: her model, character and location, her speaking first
+ * and the camera, then the memory screen (docs/design.md 4.5). A sheet over
+ * the stage, so opening it doesn't end the visit. Everything she is given
+ * from earlier conversations is listed here, and each piece can be deleted; a
+ * deletion is out of her next line.
  */
 export function SettingsSheet({
   name,
@@ -37,28 +44,36 @@ export function SettingsSheet({
   camera: CameraControl;
 }) {
   const [memory, setMemory] = useState<MemoryView | null>(null);
+  const [settings, setSettings] = useState<SettingsView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
-  const [opens, setOpens] = useState(0);
 
-  const change = useCallback(async (next: MemoryChange) => {
+  /** Runs a call to the server; false when it failed, and the sheet says why. */
+  const attempt = useCallback(async (call: () => Promise<void>) => {
     setBusy(true);
     try {
-      setMemory(await changeMemory(next));
+      await call();
       setError(null);
       return true;
-    } catch (changeError) {
+    } catch (callError) {
       setError(
-        changeError instanceof Error
-          ? changeError.message
-          : String(changeError),
+        callError instanceof Error ? callError.message : String(callError),
       );
       return false;
     } finally {
       setBusy(false);
     }
   }, []);
+  const change = useCallback(
+    (next: MemoryChange) =>
+      attempt(async () => setMemory(await changeMemory(next))),
+    [attempt],
+  );
+  const save = useCallback(
+    (draft: SettingsDraft) => attempt(() => saveSettings(draft)),
+    [attempt],
+  );
 
   // Fresh each time it opens: a close may have finished meanwhile. Focus
   // goes back where it was when it closes.
@@ -68,8 +83,14 @@ export function SettingsSheet({
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    setOpens((n) => n + 1);
-    void change({ op: "read" });
+    void attempt(async () => {
+      const [nextMemory, nextSettings] = await Promise.all([
+        changeMemory({ op: "read" }),
+        readSettings(),
+      ]);
+      setMemory(nextMemory);
+      setSettings(nextSettings);
+    });
     sheetRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -80,7 +101,7 @@ export function SettingsSheet({
       window.removeEventListener("keydown", onKey);
       before?.focus();
     };
-  }, [open, change, onClose]);
+  }, [open, attempt, onClose]);
 
   return (
     <div
@@ -130,28 +151,32 @@ export function SettingsSheet({
 
         <div className="flex-1 overflow-y-auto px-6 pb-10">
           {error && (
+            // Sticky, since what failed may be scrolled far below it.
             <p
               role="alert"
-              className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-700"
+              className="sticky top-4 z-10 mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-700"
             >
               {error}
             </p>
           )}
-          {memory === null ? (
+          {memory === null || settings === null ? (
             <p className="py-8 text-[14px] text-stone-500">
               {error ? "" : "Loading…"}
             </p>
           ) : (
-            // A fresh one per opening, so a half-done confirm doesn't wait
-            // for the next.
-            <Contents
-              key={opens}
-              name={name}
-              memory={memory}
-              busy={busy}
-              change={change}
-              camera={camera}
-            />
+            // Only while it is open: a typed key doesn't stay in the page,
+            // nor a half-done confirm for the next opening.
+            open && (
+              <Contents
+                name={name}
+                memory={memory}
+                settings={settings}
+                busy={busy}
+                change={change}
+                save={save}
+                camera={camera}
+              />
+            )
           )}
         </div>
       </div>
@@ -162,14 +187,18 @@ export function SettingsSheet({
 function Contents({
   name,
   memory,
+  settings,
   busy,
   change,
+  save,
   camera,
 }: {
   name: string;
   memory: MemoryView;
+  settings: SettingsView;
   busy: boolean;
   change: (next: MemoryChange) => Promise<boolean>;
+  save: (draft: SettingsDraft) => Promise<boolean>;
   camera: CameraControl;
 }) {
   const [draft, setDraft] = useState("");
@@ -178,6 +207,8 @@ function Contents({
 
   return (
     <>
+      <SettingsForm name={name} settings={settings} busy={busy} save={save} />
+
       <Setting
         id="speak-first"
         label="Speaks first"
@@ -242,12 +273,12 @@ function Contents({
           maxLength={MAX_ITEM_CHARS}
           placeholder={`Add something ${name} should know`}
           aria-label={`Add something ${name} should know`}
-          className="min-w-0 flex-1 rounded-full border border-stone-300 px-4 py-2 text-[14px] text-stone-800 placeholder:text-stone-400 focus:border-stone-500 focus:outline-none"
+          className={`min-w-0 flex-1 ${INPUT}`}
         />
         <button
           type="submit"
           disabled={busy || draft.trim() === ""}
-          className="rounded-full bg-stone-800 px-4 py-2 text-[14px] text-white disabled:bg-stone-200 disabled:text-stone-400"
+          className={BUTTON}
         >
           Add
         </button>
@@ -387,6 +418,244 @@ function Contents({
   );
 }
 
+/**
+ * Her model, character and location. They are read at startup, so saving them
+ * restarts the app.
+ */
+function SettingsForm({
+  name,
+  settings,
+  busy,
+  save,
+}: {
+  name: string;
+  settings: SettingsView;
+  busy: boolean;
+  save: (draft: SettingsDraft) => Promise<boolean>;
+}) {
+  const { llm } = settings;
+  const [provider, setProvider] = useState(llm.provider);
+  const [apiKey, setApiKey] = useState("");
+  const [baseURL, setBaseURL] = useState(llm.baseURL);
+  const [model, setModel] = useState(llm.model);
+  const [contextTokens, setContextTokens] = useState(llm.contextTokens);
+  const [character, setCharacter] = useState(settings.character);
+  const [location, setLocation] = useState(settings.location);
+  const [saved, setSaved] = useState(false);
+
+  if (saved) {
+    return (
+      <p
+        role="status"
+        className="border-b border-stone-200 py-8 text-[14px] text-stone-800"
+      >
+        Saved. okaeri is restarting…
+      </p>
+    );
+  }
+
+  const modelDraft: SettingsDraft["llm"] =
+    provider === "openai"
+      ? { provider, apiKey }
+      : { provider, baseURL, model, contextTokens };
+  // Sent back untouched, what the environment supplies would be stored, or
+  // refused for the key that isn't shown.
+  const leftToEnvironment =
+    llm.source === "environment" &&
+    provider === llm.provider &&
+    apiKey === "" &&
+    baseURL === llm.baseURL &&
+    model === llm.model &&
+    contextTokens === llm.contextTokens;
+
+  return (
+    <form
+      className="border-b border-stone-200 pb-6"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save({
+          llm: leftToEnvironment ? undefined : modelDraft,
+          character,
+          location,
+        }).then(setSaved);
+      }}
+    >
+      <Section title="Model" empty={null}>
+        {llm.source === "environment" && (
+          <li className="mt-1 text-[13px] leading-relaxed text-stone-500">
+            Set by the environment now. What you save here is used instead.
+          </li>
+        )}
+        {llm.source === "unreadable" && (
+          <li className="mt-1 text-[13px] leading-relaxed text-stone-500">
+            What was saved couldn&apos;t be read. Enter your key or your server
+            again.
+          </li>
+        )}
+        <li
+          role="radiogroup"
+          aria-label="Model"
+          className="mt-2 flex gap-6 text-[14px] text-stone-800"
+        >
+          {(["openai", "local"] as const).map((value) => (
+            <label key={value} className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="provider"
+                checked={provider === value}
+                onChange={() => setProvider(value)}
+                className="size-4 accent-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-800"
+              />
+              {value === "openai" ? "OpenAI" : "Local server"}
+            </label>
+          ))}
+        </li>
+        {provider === "openai" ? (
+          <Field
+            id="openai-key"
+            label="OpenAI key"
+            hint={llm.keyStored ? "Saved. Leave it empty to keep it." : null}
+          >
+            <input
+              id="openai-key"
+              aria-describedby="openai-key-hint"
+              type="password"
+              autoComplete="off"
+              value={apiKey}
+              onChange={(event) => setApiKey(event.target.value)}
+              className={`w-full ${INPUT}`}
+            />
+          </Field>
+        ) : (
+          <>
+            <Field id="base-url" label="Base URL">
+              <input
+                id="base-url"
+                value={baseURL}
+                onChange={(event) => setBaseURL(event.target.value)}
+                placeholder="http://127.0.0.1:11434/v1"
+                spellCheck={false}
+                className={`w-full ${INPUT}`}
+              />
+            </Field>
+            <Field id="model-name" label="Model name">
+              <input
+                id="model-name"
+                value={model}
+                onChange={(event) => setModel(event.target.value)}
+                placeholder="qwen3:8b"
+                spellCheck={false}
+                className={`w-full ${INPUT}`}
+              />
+            </Field>
+            <Field
+              id="context-size"
+              label="Context size"
+              hint="In tokens, the same as the server is set to. Empty, it is 4096."
+            >
+              <input
+                id="context-size"
+                aria-describedby="context-size-hint"
+                value={contextTokens}
+                onChange={(event) => setContextTokens(event.target.value)}
+                placeholder="4096"
+                inputMode="numeric"
+                className={`w-full ${INPUT}`}
+              />
+            </Field>
+          </>
+        )}
+      </Section>
+
+      <Section title="Character and location" empty={null}>
+        <Field id="character" label="Character">
+          <div className="relative">
+            <select
+              id="character"
+              value={character}
+              onChange={(event) => setCharacter(event.target.value)}
+              className={`w-full appearance-none pr-10 ${INPUT}`}
+            >
+              {settings.characters.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <svg
+              viewBox="0 0 16 16"
+              className="pointer-events-none absolute top-1/2 right-4 size-3.5 -translate-y-1/2 text-stone-500"
+              aria-hidden="true"
+            >
+              <path
+                d="M3.5 6l4.5 4.5L12.5 6"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+          </div>
+        </Field>
+        <Field
+          id="location"
+          label="Location"
+          hint={`Your latitude and longitude, for the weather in ${name}'s window. It is sent to Open-Meteo, rounded to about a kilometre. Empty, nothing is sent.`}
+        >
+          <input
+            id="location"
+            aria-describedby="location-hint"
+            value={location}
+            onChange={(event) => setLocation(event.target.value)}
+            placeholder="37.57,126.98"
+            className={`w-full ${INPUT}`}
+          />
+        </Field>
+      </Section>
+
+      <div className="mt-6 flex items-center gap-6">
+        <p className="flex-1 text-[13px] leading-relaxed text-stone-500">
+          Saving restarts okaeri. A conversation whose memory isn&apos;t
+          finished yet is read by the model chosen here.
+        </p>
+        <button type="submit" disabled={busy} className={BUTTON}>
+          Save
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Field({
+  id,
+  label,
+  hint,
+  children,
+}: {
+  /** The control's; its hint's is this with `-hint`. */
+  id: string;
+  label: string;
+  hint?: string | null;
+  children: ReactNode;
+}) {
+  return (
+    <li className="mt-3">
+      <label htmlFor={id} className="mb-1.5 block text-[14px] text-stone-800">
+        {label}
+      </label>
+      {children}
+      {hint && (
+        <p
+          id={`${id}-hint`}
+          className="mt-1.5 text-[13px] leading-relaxed text-stone-500"
+        >
+          {hint}
+        </p>
+      )}
+    </li>
+  );
+}
+
 function SessionBody({ session }: { session: MemoryView["sessions"][number] }) {
   if (session.status === "open") {
     return <p className="mt-1 text-[13px] text-stone-500">Not closed yet</p>;
@@ -413,13 +682,13 @@ function SessionBody({ session }: { session: MemoryView["sessions"][number] }) {
 /** What the camera row says: what turning it on does, or why it isn't on. */
 function cameraHint(name: string, { on, status }: CameraControl): string {
   if (on && status === "denied") {
-    return "The browser blocked the camera. Allow it for this page in the browser's site settings.";
+    return "The camera was blocked. Allow it for okaeri in System Settings, under Privacy & Security.";
   }
   if (on && status === "unavailable") return "No camera was found.";
   if (on && status === "failed") {
     return "The camera didn't start. Turn it off and on to try again.";
   }
-  return `With the camera on, ${name} looks at you where you are and notices when you step away and come back. The video stays in this browser.`;
+  return `With the camera on, ${name} looks at you where you are and notices when you step away and come back. The video stays on this computer.`;
 }
 
 function Setting({
@@ -557,7 +826,7 @@ function TextButton({
 function keepFocusIn(sheet: HTMLElement | null, event: KeyboardEvent): void {
   if (!sheet) return;
   const controls = [
-    ...sheet.querySelectorAll<HTMLElement>("button, input"),
+    ...sheet.querySelectorAll<HTMLElement>("button, input, select"),
   ].filter((control) => !control.hasAttribute("disabled"));
   const first = controls[0];
   const last = controls.at(-1);
