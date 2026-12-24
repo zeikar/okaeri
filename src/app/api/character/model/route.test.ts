@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { GET } from "./route";
@@ -10,9 +9,7 @@ import { GET } from "./route";
 vi.stubEnv("OKAERI_CHARACTER", "");
 
 const get = (headers: Record<string, string> = {}) =>
-  GET(
-    new NextRequest("http://127.0.0.1:3003/api/character/model", { headers }),
-  );
+  GET(new Request("http://127.0.0.1:3003/api/character/model", { headers }));
 
 describe("GET /api/character/model", () => {
   it("serves the character's model from its folder", async () => {

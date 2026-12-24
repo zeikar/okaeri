@@ -1,7 +1,5 @@
 import { readFile, stat } from "node:fs/promises";
 
-import { NextResponse, type NextRequest } from "next/server";
-
 import { refuseForeignPage } from "./caller-check";
 
 /**
@@ -9,14 +7,14 @@ import { refuseForeignPage } from "./caller-check";
  * to her own page only. `what` names it in the log and the error.
  */
 export async function serveFile(
-  request: NextRequest,
+  request: Request,
   file: { path: string; type: string } | undefined,
   what: string,
-): Promise<NextResponse> {
+): Promise<Response> {
   const refusal = refuseForeignPage(request);
   if (refusal) return refusal;
   if (!file) {
-    return NextResponse.json({ error: `No ${what} here` }, { status: 404 });
+    return Response.json({ error: `No ${what} here` }, { status: 404 });
   }
   try {
     const { size, mtimeMs } = await stat(file.path);
@@ -36,13 +34,13 @@ export async function serveFile(
       "X-Content-Type-Options": "nosniff",
     };
     if (request.headers.get("if-none-match") === etag) {
-      return new NextResponse(null, { status: 304, headers });
+      return new Response(null, { status: 304, headers });
     }
     const body = await readFile(file.path);
-    return new NextResponse(body, { headers });
+    return new Response(body, { headers });
   } catch (error) {
     console.error(`Failed to read the ${what}:`, error);
-    return NextResponse.json(
+    return Response.json(
       { error: `Failed to read the ${what}` },
       { status: 500 },
     );

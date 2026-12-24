@@ -1,14 +1,12 @@
-import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 
 import { GET } from "./route";
 
 const get = (file: string, host = "127.0.0.1:3003") =>
   GET(
-    new NextRequest(`http://127.0.0.1:3003/api/vision/${file}`, {
+    new Request(`http://127.0.0.1:3003/api/vision/${file}`, {
       headers: { host },
     }),
-    { params: Promise.resolve({ file }) },
   );
 
 describe("GET /api/vision/[file]", () => {

@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { App } from "../../../server/app";
@@ -17,7 +16,7 @@ const NOW = new Date(2026, 11, 18, 20, 0).getTime();
 
 function post(body: unknown, headers: Record<string, string> = {}) {
   return POST(
-    new NextRequest("http://127.0.0.1:3003/api/memory", {
+    new Request("http://127.0.0.1:3003/api/memory", {
       method: "POST",
       headers: { "content-type": "application/json", ...headers },
       body: JSON.stringify(body),

@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createApp, type App } from "../../../server/app";
@@ -13,9 +12,7 @@ vi.mock("../../../server/app", async (importOriginal) => ({
 const { GET } = await import("./route");
 
 const get = (host = "127.0.0.1:3003") =>
-  GET(
-    new NextRequest("http://127.0.0.1:3003/api/weather", { headers: { host } }),
-  );
+  GET(new Request("http://127.0.0.1:3003/api/weather", { headers: { host } }));
 
 afterEach(() => {
   holder.app?.db.close();

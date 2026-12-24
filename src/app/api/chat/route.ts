@@ -1,4 +1,3 @@
-import { NextRequest, NextResponse } from "next/server";
 import { refuseCaller } from "../caller-check";
 import { parseChatRequest } from "../chat-request";
 import { TOOL_CALLS_PER_ROUND } from "../chat-limits";
@@ -17,7 +16,7 @@ function upstreamStatus(error: unknown): number | undefined {
   return typeof status === "number" ? status : undefined;
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   const refusal = refuseCaller(request);
   if (refusal) return refusal;
 
@@ -25,28 +24,28 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
   const parsed = parseChatRequest(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error }, { status: 400 });
+    return Response.json({ error: parsed.error }, { status: 400 });
   }
   const { messages, tools, input } = parsed.value;
   // Without it the server can't tell her lines' turns apart (docs/design.md 3).
   if (!input) {
-    return NextResponse.json({ error: "input is required" }, { status: 400 });
+    return Response.json({ error: "input is required" }, { status: 400 });
   }
   // In the address, since Charivo's remote client sends no headers of ours.
-  const tab = tabIdOf(request.nextUrl.searchParams.get("tab"));
+  const tab = tabIdOf(new URL(request.url).searchParams.get("tab"));
   if (tab === null) {
-    return NextResponse.json({ error: "tab is required" }, { status: 400 });
+    return Response.json({ error: "tab is required" }, { status: 400 });
   }
   // A user line is the last message: okaeri registers no tools, so no
   // tool-call or tool turn follows it.
   const userLine = input.type === "user" ? messages.at(-1) : undefined;
   if (input.type === "user" && userLine?.role !== "user") {
-    return NextResponse.json(
+    return Response.json(
       { error: "A user input must end with a user message" },
       { status: 400 },
     );
@@ -56,7 +55,7 @@ export async function POST(request: NextRequest) {
   const llm = readLLMConfig();
   if (!llm.ok) {
     console.error(llm.error);
-    return NextResponse.json(
+    return Response.json(
       { error: "Failed to generate response" },
       { status: 500 },
     );
@@ -68,7 +67,7 @@ export async function POST(request: NextRequest) {
     app = getApp();
     // Only the tab holding the lease talks to her (docs/design.md 3).
     if (!app.lease.keep(tab)) {
-      return NextResponse.json(
+      return Response.json(
         { error: "Open in another tab", elsewhere: true },
         { status: 409 },
       );
@@ -79,7 +78,7 @@ export async function POST(request: NextRequest) {
     if (userLine) conversations.userLine(input.id, userLine.content);
   } catch (error) {
     console.error(`Failed to write the line: ${errorKind(error)}`);
-    return NextResponse.json(
+    return Response.json(
       { error: "Failed to generate response" },
       { status: 500 },
     );
@@ -113,7 +112,7 @@ export async function POST(request: NextRequest) {
     const message = boundReply(result.content);
     // Taken over while the model worked: the reply belongs to no visit now.
     if (!app.lease.keep(tab)) {
-      return NextResponse.json(
+      return Response.json(
         { error: "Open in another tab", elsewhere: true },
         { status: 409 },
       );
@@ -125,7 +124,7 @@ export async function POST(request: NextRequest) {
       console.error(`Failed to keep the reply: ${errorKind(error)}`);
     }
 
-    return NextResponse.json({
+    return Response.json({
       success: true,
       message,
       // The request budgets assume at most TOOL_CALLS_PER_ROUND calls per
@@ -135,7 +134,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     if (request.signal.aborted) {
-      return NextResponse.json({ error: "Request aborted" }, { status: 499 });
+      return Response.json({ error: "Request aborted" }, { status: 499 });
     }
     // The error, its message and its cause carry the provider's text, which
     // can echo a key, so only its class name, a system error code from its
@@ -150,7 +149,7 @@ export async function POST(request: NextRequest) {
       }`,
     );
 
-    return NextResponse.json(
+    return Response.json(
       { error: "Failed to generate response" },
       { status: 500 },
     );

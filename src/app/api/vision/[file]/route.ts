@@ -1,7 +1,5 @@
 import { join } from "node:path";
 
-import type { NextRequest } from "next/server";
-
 import { serveFile } from "../../serve-file";
 
 /**
@@ -31,11 +29,10 @@ const FILES: Record<string, { path: string; type: string }> = {
   },
 };
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ file: string }> },
-) {
-  const { file } = await params;
+export async function GET(request: Request) {
+  // The [file] of this route, read off the address the handler is given.
+  const { pathname } = new URL(request.url);
+  const file = pathname.slice(pathname.lastIndexOf("/") + 1);
   return serveFile(
     request,
     Object.hasOwn(FILES, file) ? FILES[file] : undefined,

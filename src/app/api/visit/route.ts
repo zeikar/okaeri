@@ -1,5 +1,3 @@
-import { NextRequest, NextResponse } from "next/server";
-
 import { getApp } from "../../../server/app";
 import { errorKind } from "../../../server/error-kind";
 import { tabIdOf } from "../../../server/lease";
@@ -35,7 +33,7 @@ const EVENTS = [
 ] as const;
 type VisitEvent = (typeof EVENTS)[number];
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   const refusal = refuseCaller(request);
   if (refusal) return refusal;
 
@@ -43,13 +41,13 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
   }
   const fields = (body ?? {}) as Record<string, unknown>;
   const event = fields.event as VisitEvent;
   const tab = tabIdOf(fields.tab);
   if (!EVENTS.includes(event) || tab === null) {
-    return NextResponse.json(
+    return Response.json(
       { error: `Expected { event: ${EVENTS.join(" | ")}, tab }` },
       { status: 400 },
     );
@@ -62,7 +60,7 @@ export async function POST(request: NextRequest) {
         event === "claim"
           ? lease.take(tab, fields.takeOver === true)
           : lease.keep(tab);
-      return NextResponse.json({ success: true, held });
+      return Response.json({ success: true, held });
     }
     if (event === "leave") {
       // Only the tab whose visit it is closes it; a leave never takes the lease.
@@ -70,10 +68,10 @@ export async function POST(request: NextRequest) {
         conversations.left();
         lease.release(tab);
       }
-      return NextResponse.json({ success: true });
+      return Response.json({ success: true });
     }
     if (!lease.keep(tab)) {
-      return NextResponse.json(
+      return Response.json(
         { error: "Open in another tab", elsewhere: true },
         { status: 409 },
       );
@@ -86,9 +84,9 @@ export async function POST(request: NextRequest) {
           : event === "back"
             ? await speaking.back()
             : speaking.silence();
-    return NextResponse.json({ success: true, cue });
+    return Response.json({ success: true, cue });
   } catch (error) {
     console.error(`Failed to handle ${event}: ${errorKind(error)}`);
-    return NextResponse.json({ error: "Failed to handle" }, { status: 500 });
+    return Response.json({ error: "Failed to handle" }, { status: 500 });
   }
 }

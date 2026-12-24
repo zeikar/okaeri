@@ -1,9 +1,8 @@
-import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 import { refuseCaller } from "./caller-check";
 
 function request(headers: Record<string, string>) {
-  return new NextRequest("http://127.0.0.1:3003/api/chat", {
+  return new Request("http://127.0.0.1:3003/api/chat", {
     method: "POST",
     headers: { "content-type": "application/json", ...headers },
     body: "{}",

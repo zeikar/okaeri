@@ -1,5 +1,3 @@
-import { NextRequest, NextResponse } from "next/server";
-
 import { getApp } from "../../../../server/app";
 import { errorKind } from "../../../../server/error-kind";
 import { tabIdOf } from "../../../../server/lease";
@@ -12,7 +10,7 @@ const MAX_INPUT_ID_CHARS = 128;
  * full, or cut after playback began) or its speech failed after her caption
  * showed it (docs/design.md 4.1). The reply text is the one /api/chat kept.
  */
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   const refusal = refuseCaller(request);
   if (refusal) return refusal;
 
@@ -20,7 +18,7 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
   }
   const fields = (body ?? {}) as Record<string, unknown>;
   const { inputId, heard } = fields;
@@ -32,7 +30,7 @@ export async function POST(request: NextRequest) {
     typeof heard !== "boolean" ||
     tab === null
   ) {
-    return NextResponse.json(
+    return Response.json(
       { error: "Expected { inputId: string, heard: boolean, tab: string }" },
       { status: 400 },
     );
@@ -43,7 +41,7 @@ export async function POST(request: NextRequest) {
     // A tab that lost the lease writes nothing into the session of the one
     // that took over.
     if (!lease.keep(tab)) {
-      return NextResponse.json(
+      return Response.json(
         { error: "Open in another tab", elsewhere: true },
         { status: 409 },
       );
@@ -51,7 +49,7 @@ export async function POST(request: NextRequest) {
     speaking.settled(inputId, conversations.settled(inputId, heard));
   } catch (error) {
     console.error(`Failed to write her line: ${errorKind(error)}`);
-    return NextResponse.json({ error: "Failed to write" }, { status: 500 });
+    return Response.json({ error: "Failed to write" }, { status: 500 });
   }
-  return NextResponse.json({ success: true });
+  return Response.json({ success: true });
 }

@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { serveFile } from "../../serve-file";
@@ -11,7 +10,7 @@ import { GET } from "./route";
 vi.stubEnv("OKAERI_CHARACTER", "");
 
 const request = (headers: Record<string, string> = {}) =>
-  new NextRequest("http://127.0.0.1:3003/api/character/background", {
+  new Request("http://127.0.0.1:3003/api/character/background", {
     headers,
   });
 

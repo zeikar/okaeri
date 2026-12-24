@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHAT_REPLY_MAX_CHARS } from "../chat-limits";
 import { POST } from "./route";
@@ -20,7 +19,7 @@ function post(
   signal?: AbortSignal,
 ) {
   return POST(
-    new NextRequest("http://127.0.0.1:3003/api/tts", {
+    new Request("http://127.0.0.1:3003/api/tts", {
       method: "POST",
       headers,
       body: typeof body === "string" ? body : JSON.stringify(body),

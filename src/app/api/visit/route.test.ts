@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const conversations = vi.hoisted(() => ({
@@ -24,7 +23,7 @@ import { POST } from "./route";
 
 function post(body: unknown, headers: Record<string, string> = {}) {
   return POST(
-    new NextRequest("http://127.0.0.1:3003/api/visit", {
+    new Request("http://127.0.0.1:3003/api/visit", {
       method: "POST",
       headers: { "content-type": "application/json", ...headers },
       body: JSON.stringify(

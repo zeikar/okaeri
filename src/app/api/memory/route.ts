@@ -1,5 +1,3 @@
-import { NextRequest, NextResponse } from "next/server";
-
 import { getApp } from "../../../server/app";
 import { errorKind } from "../../../server/error-kind";
 import {
@@ -40,7 +38,7 @@ const DELETABLE = {
  * Not tied to the lease: none of it is the visit's, and the session the
  * visit is in can't be deleted.
  */
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   const refusal = refuseCaller(request);
   if (refusal) return refusal;
 
@@ -48,12 +46,12 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
   }
   const fields = (body ?? {}) as Record<string, unknown>;
   const change = parse(fields);
   if (typeof change === "string") {
-    return NextResponse.json({ error: change }, { status: 400 });
+    return Response.json({ error: change }, { status: 400 });
   }
 
   try {
@@ -74,10 +72,10 @@ export async function POST(request: NextRequest) {
         setSpeakFirst(app, change.on);
         break;
     }
-    return NextResponse.json({ success: true, memory: await readMemory(app) });
+    return Response.json({ success: true, memory: await readMemory(app) });
   } catch (error) {
     if (error instanceof OpenSessionError) {
-      return NextResponse.json(
+      return Response.json(
         { error: "This conversation is still going on" },
         { status: 409 },
       );
@@ -85,7 +83,7 @@ export async function POST(request: NextRequest) {
     console.error(
       `Failed the memory screen's ${change.op}: ${errorKind(error)}`,
     );
-    return NextResponse.json({ error: "Failed to handle" }, { status: 500 });
+    return Response.json({ error: "Failed to handle" }, { status: 500 });
   }
 }
 

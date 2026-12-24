@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const conversations = vi.hoisted(() => ({
@@ -14,7 +13,7 @@ import { POST } from "./route";
 
 function post(body: unknown, contentType = "application/json") {
   return POST(
-    new NextRequest("http://127.0.0.1:3003/api/chat/settled", {
+    new Request("http://127.0.0.1:3003/api/chat/settled", {
       method: "POST",
       headers: { "content-type": contentType },
       // From the tab holding the lease, unless a test says otherwise.

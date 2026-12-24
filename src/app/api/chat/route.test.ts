@@ -1,5 +1,4 @@
 import type { LLMUsage } from "@charivo/core";
-import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CHAT_REPLY_MAX_CHARS, TOOL_CALLS_PER_ROUND } from "../chat-limits";
 
@@ -35,15 +34,12 @@ function post(
   tab: string | null = "tab-1",
 ) {
   return POST(
-    new NextRequest(
-      `http://127.0.0.1:3003/api/chat${tab ? `?tab=${tab}` : ""}`,
-      {
-        method: "POST",
-        headers,
-        body: typeof body === "string" ? body : JSON.stringify(body),
-        signal,
-      },
-    ),
+    new Request(`http://127.0.0.1:3003/api/chat${tab ? `?tab=${tab}` : ""}`, {
+      method: "POST",
+      headers,
+      body: typeof body === "string" ? body : JSON.stringify(body),
+      signal,
+    }),
   );
 }
 
