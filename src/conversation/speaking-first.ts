@@ -7,7 +7,8 @@
  * given a bounded wait (its summary and threads may change what she says),
  * then aborted, so a local server that takes one request at a time is free
  * for her greeting and the user's first lines; it is retried at the next
- * entry or silence tick. The cue goes back to the browser,
+ * entry or silence tick. If the visit ends during the wait, there is nobody
+ * to greet and the close is left to finish. The cue goes back to the browser,
  * which hands it to the brain. When the chat request for that cue comes, the
  * entry is noted and the thread it was for is put in her context; once her
  * line is in a session (at once, or when the user's next line opens one for
@@ -48,6 +49,9 @@ type Cue = {
   greeting: boolean;
 };
 
+/** For the evaluation set, which has no page and so no visit. */
+const always = () => true;
+
 export class SpeakingFirst {
   private readonly options: SpeakingFirstOptions;
   /** The cue last given and not yet asked for: only one is out at a time. */
@@ -68,8 +72,9 @@ export class SpeakingFirst {
   /**
    * The entry (the page opened and seen): closes what the last visit left,
    * then decides. Returns the cue for her greeting, or null for none.
+   * `stillVisiting` says whether the visit that asked goes on.
    */
-  async enter(): Promise<string | null> {
+  async enter(stillVisiting = always): Promise<string | null> {
     const { conversations } = this.options;
     conversations.entered();
     this.given = undefined;
@@ -77,7 +82,7 @@ export class SpeakingFirst {
     this.heldThreads = [];
     this.unanswered = 0;
     this.lastCueAt = -Infinity;
-    return this.greet(null);
+    return this.greet(null, stillVisiting);
   }
 
   /**
@@ -85,10 +90,10 @@ export class SpeakingFirst {
    * with this visit's last line counting as contact. The visit goes on: its
    * held lines and the threads raised in them stay.
    */
-  async returned(): Promise<string | null> {
+  async returned(stillVisiting = always): Promise<string | null> {
     const { conversations } = this.options;
     conversations.closeIfIdle();
-    return this.greet(conversations.lastLineAt());
+    return this.greet(conversations.lastLineAt(), stillVisiting);
   }
 
   /**
@@ -96,7 +101,7 @@ export class SpeakingFirst {
    * long enough, a greeting as when a tab comes back; else, a word noticing
    * it. The visit goes on.
    */
-  async back(): Promise<string | null> {
+  async back(stillVisiting = always): Promise<string | null> {
     const { conversations, closer } = this.options;
     conversations.closeIfIdle();
     const lastLineAt = conversations.lastLineAt();
@@ -105,7 +110,7 @@ export class SpeakingFirst {
       unanswered: this.unanswered,
       closing: closer.busy,
     });
-    if (decision.kind === "greet") return this.greet(lastLineAt);
+    if (decision.kind === "greet") return this.greet(lastLineAt, stillVisiting);
     if (decision.kind === "quiet") return null;
     this.given = { text: decision.cue, threadId: null, greeting: false };
     return decision.cue;
@@ -138,12 +143,16 @@ export class SpeakingFirst {
     return decision.cue;
   }
 
-  private async greet(lastLineAt: number | null): Promise<string | null> {
+  private async greet(
+    lastLineAt: number | null,
+    stillVisiting: () => boolean,
+  ): Promise<string | null> {
     const { closer } = this.options;
     // Closes that failed before, or never ran because the server stopped.
     void closer.retryPending();
     if (this.decide(lastLineAt).kind === "quiet") return null;
-    if (closer.busy) await this.waitForCloses();
+    if (closer.busy) await this.waitForCloses(stillVisiting);
+    if (!stillVisiting()) return null;
     // Decided again: a close that finished may have opened or resolved threads.
     const decision = this.decide(lastLineAt);
     if (decision.kind === "quiet") return null;
@@ -263,8 +272,11 @@ export class SpeakingFirst {
     };
   }
 
-  /** Waits for running closes up to the bound, then stops them for later. */
-  private async waitForCloses(): Promise<void> {
+  /**
+   * Waits for running closes up to the bound, then stops them for later. If
+   * the visit ended meanwhile they run on: nobody is waiting for the model.
+   */
+  private async waitForCloses(stillVisiting: () => boolean): Promise<void> {
     const { closer, timers, closeWaitMs } = this.options;
     let handle: unknown;
     const timeUp = new Promise<void>((resolve) => {
@@ -272,7 +284,7 @@ export class SpeakingFirst {
     });
     await Promise.race([closer.idle(), timeUp]);
     timers.clearTimeout(handle);
-    if (closer.busy) await closer.abortAll();
+    if (closer.busy && stillVisiting()) await closer.abortAll();
   }
 
   /** So a greeting nobody answers isn't repeated with the same elapsed time. */

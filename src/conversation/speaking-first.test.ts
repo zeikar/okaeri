@@ -9,8 +9,9 @@ import {
   RETURN_WITH_THREAD_CUE,
   SILENCE_CUE,
 } from "./cues";
+import { InMemoryMemory } from "../memory/in-memory-memory";
 import { MAX_UNANSWERED, SILENCE_MS } from "./speak-policy";
-import type { SessionCloser } from "./session-closer";
+import { SessionCloser } from "./session-closer";
 import { SpeakingFirst } from "./speaking-first";
 
 const SCOPE = { userId: "local", characterId: "okaeri" };
@@ -213,6 +214,77 @@ describe("SpeakingFirst.enter", () => {
     (closer as unknown as ReturnType<typeof fakeCloser>).start();
     expect(await make().enter()).toBeNull();
     expect(closer.abortAll).not.toHaveBeenCalled();
+  });
+});
+
+describe("SpeakingFirst.enter: a visit that ends during the wait", () => {
+  /** Her entry, held by an earlier session's memory step until `release`. */
+  async function heldEntry(stillVisiting: () => boolean) {
+    seen(NOW - 3 * DAY);
+    db.prepare(
+      `INSERT INTO sessions (id, user_id, character_id, started_at, last_user_at, ended_at)
+       VALUES ('old', ?, ?, ?, ?, ?)`,
+    ).run(
+      SCOPE.userId,
+      SCOPE.characterId,
+      NOW - 3 * DAY,
+      NOW - 3 * DAY,
+      NOW - 3 * DAY,
+    );
+    db.prepare(
+      "INSERT INTO turns (id, session_id, role, text, at) VALUES ('t1', 'old', 'user', 'hi', ?)",
+    ).run(NOW - 3 * DAY);
+    let release!: () => void;
+    const generateResponse = vi.fn(
+      (_messages: unknown, options?: { signal?: AbortSignal }) =>
+        new Promise<string>((resolve, reject) => {
+          release = () => resolve(JSON.stringify({ summary: "They said hi." }));
+          options?.signal?.addEventListener("abort", () =>
+            reject(options.signal!.reason),
+          );
+        }),
+    );
+    const real = new SessionCloser({
+      db,
+      scope: SCOPE,
+      memory: new InMemoryMemory(),
+      llm: { generateResponse },
+      now: () => clock.now,
+      partTokens: 1_000,
+      threadTokens: 500,
+    });
+    closer = real as unknown as typeof closer;
+    const entry = make().enter(stillVisiting);
+    await vi.waitFor(() => expect(generateResponse).toHaveBeenCalled());
+    return { entry, release, idle: () => real.idle() };
+  }
+
+  function waitRunsOut() {
+    clock.now += WAIT_MS;
+    for (const t of timeouts.filter((t) => t.at <= clock.now)) t.run();
+  }
+
+  const memoryDoneAt = () =>
+    db.prepare("SELECT memory_done_at AS at FROM sessions").get();
+
+  it("gives no cue, and leaves the memory step to finish", async () => {
+    let visiting = true;
+    const { entry, release, idle } = await heldEntry(() => visiting);
+    visiting = false; // her window closed
+    waitRunsOut();
+    const cue = await entry;
+    release();
+    await idle();
+    expect(memoryDoneAt()).toEqual({ at: NOW + WAIT_MS });
+    expect(cue).toBeNull();
+  });
+
+  it("stops the memory step and greets while the visit goes on", async () => {
+    const { entry, idle } = await heldEntry(() => true);
+    waitRunsOut();
+    expect(await entry).toBe(RETURN_CUE);
+    await idle();
+    expect(memoryDoneAt()).toEqual({ at: null });
   });
 });
 

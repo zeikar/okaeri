@@ -35,7 +35,7 @@ const DELETABLE = {
  * - `{op: "retry", id}`: a stuck session's memory step
  * - `{op: "speak-first", on}`
  *
- * Not tied to the lease: none of it is the visit's, and the session the
+ * Not tied to the visit: none of it is the visit's, and the session the
  * visit is in can't be deleted.
  */
 export async function POST(request: Request) {

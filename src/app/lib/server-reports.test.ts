@@ -2,9 +2,9 @@ import { CharivoProviderError, type BrainTurnResult } from "@charivo/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  claimLease,
+  claimVisit,
   heardLine,
-  OpenElsewhereError,
+  NotTheVisitError,
   reportMoment,
   reportLeaving,
   reportSettled,
@@ -65,11 +65,22 @@ describe("reports", () => {
     const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    reportSettled("tab-1", "user-1-1", { status: "completed", text: "hi" });
-    reportSettled("tab-1", "event-1-2", { status: "silent" });
+    await claimVisit("tab-1");
+    await reportSettled("tab-1", "user-1-1", {
+      status: "completed",
+      text: "hi",
+    });
+    await reportSettled("tab-1", "event-1-2", { status: "silent" });
     await reportLeaving("tab-1");
 
     expect(fetchMock.mock.calls).toEqual([
+      [
+        "/api/visit",
+        expect.objectContaining({
+          body: JSON.stringify({ tab: "tab-1", event: "claim" }),
+          keepalive: true,
+        }),
+      ],
       [
         "/api/chat/settled",
         expect.objectContaining({
@@ -103,29 +114,17 @@ describe("reports", () => {
     );
   });
 
-  it("says so when another tab holds her", async () => {
+  it("says so when this page is not the visit, to a settled report too", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response("{}", { status: 409 })),
     );
     await expect(reportMoment("tab-1", "silence")).rejects.toBeInstanceOf(
-      OpenElsewhereError,
+      NotTheVisitError,
     );
-  });
-
-  it.each([
-    ['{"success": true, "held": true}', true],
-    ['{"success": true, "held": false}', false],
-  ])("reads whether the lease is held from %s", async (body, held) => {
-    const fetchMock = vi.fn(async () => new Response(body, { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    expect(await claimLease("tab-1", "claim", true)).toBe(held);
-    expect(fetchMock.mock.calls[0]).toEqual([
-      "/api/visit",
-      expect.objectContaining({
-        body: JSON.stringify({ tab: "tab-1", event: "claim", takeOver: true }),
-      }),
-    ]);
+    await expect(
+      reportSettled("tab-1", "user-1-1", { status: "completed", text: "hi" }),
+    ).rejects.toBeInstanceOf(NotTheVisitError);
   });
 
   it.each([

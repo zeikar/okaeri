@@ -24,39 +24,31 @@ export function heardLine(result: BrainTurnResult): boolean | undefined {
   }
 }
 
-/** Reports a settled turn; a lost report only loses her line. */
-export function reportSettled(
+/**
+ * Reports a settled turn; a lost report only loses her line. Rejects with
+ * `NotTheVisitError` like the rest: Charivo's client turns a refused chat
+ * into a provider error without its status, so this is where the page learns
+ * its visit is over.
+ */
+export async function reportSettled(
   tab: string,
   inputId: string,
   result: BrainTurnResult,
-): void {
+): Promise<void> {
   const heard = heardLine(result);
   if (heard === undefined) return;
-  void post("/api/chat/settled", { tab, inputId, heard }).catch(
-    (error: unknown) => {
-      console.error("Failed to report her line:", error);
-    },
-  );
+  await post("/api/chat/settled", { tab, inputId, heard });
 }
 
-/**
- * Takes the lease for this tab (docs/design.md 3), from another tab with
- * `takeOver`, or renews it. Returns whether this tab holds it.
- */
-export async function claimLease(
-  tab: string,
-  event: "claim" | "renew",
-  takeOver = false,
-): Promise<boolean> {
-  const response = await post("/api/visit", { tab, event, takeOver });
-  const { held } = (await response.json()) as { held?: unknown };
-  return held === true;
+/** Makes this page the visit (docs/design.md 3), in place of any other. */
+export async function claimVisit(tab: string): Promise<void> {
+  await post("/api/visit", { tab, event: "claim" });
 }
 
 /**
  * A moment she might speak first (docs/design.md 4.3): the entry, which also
- * closes a session an earlier tab left open; the tab visible again after a
- * while; the user seen by the camera again after stepping away; a silence.
+ * closes a session an earlier page left open; the window visible again after
+ * a while; the user seen by the camera again after stepping away; a silence.
  * Returns her cue, or null when she stays quiet.
  */
 export async function reportMoment(
@@ -68,16 +60,16 @@ export async function reportMoment(
   return typeof cue === "string" && cue !== "" ? cue : null;
 }
 
-/** Closes this visit's session. Sent from `pagehide`, so it outlives the page. */
+/** Ends this visit. Sent from `pagehide`, so it outlives the page. */
 export async function reportLeaving(tab: string): Promise<void> {
   await post("/api/visit", { tab, event: "leave" });
 }
 
-/** The server serves another tab now (docs/design.md 3): this one lost the lease. */
-export class OpenElsewhereError extends Error {
+/** A 409 (docs/design.md 3): this page's visit is over, or never began. */
+export class NotTheVisitError extends Error {
   constructor() {
-    super("She is open in another tab");
-    this.name = "OpenElsewhereError";
+    super("This page is not the visit");
+    this.name = "NotTheVisitError";
   }
 }
 
@@ -88,7 +80,7 @@ async function post(path: string, body: unknown): Promise<Response> {
     body: JSON.stringify(body),
     keepalive: true,
   });
-  if (response.status === 409) throw new OpenElsewhereError();
+  if (response.status === 409) throw new NotTheVisitError();
   if (!response.ok) throw new Error(`${path} answered ${response.status}`);
   return response;
 }

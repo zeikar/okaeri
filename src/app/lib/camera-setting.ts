@@ -18,7 +18,8 @@ function read(): boolean {
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
-  // Another tab turning it on or off.
+  // Another page turning it on or off, should there be one: this event never
+  // fires in the page that made the change.
   window.addEventListener("storage", listener);
   return () => {
     listeners.delete(listener);

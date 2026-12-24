@@ -19,9 +19,9 @@ import { createLLMExtractor } from "../memory/llm-extractor";
 import { SqliteMemory } from "../memory/sqlite-memory";
 import type { Memory, MemoryScope } from "../memory/types";
 import { host } from "./host";
-import { Lease } from "./lease";
 import { speakFirstLockedOff, storedSpeakFirst } from "./memory-screen";
 import { closingLLM } from "./llm";
+import { endVisit } from "./visit";
 import { readLocation, WeatherSource } from "./weather";
 
 /** N in docs/design.md 4.1: a session ends this long after its last user line. */
@@ -40,7 +40,8 @@ export type App = {
   conversations: Conversations;
   closer: SessionCloser;
   speaking: SpeakingFirst;
-  lease: Lease;
+  /** The page that last claimed her, until its visit ends (visit.ts). */
+  visit: string | null;
   /** The weather where the user is, when `OKAERI_LOCATION` is set. */
   weather: WeatherSource | null;
 };
@@ -62,6 +63,11 @@ let built: App | undefined;
 export function getApp(): App {
   built ??= createApp({ weather: weatherFromEnv() });
   return built;
+}
+
+/** For main, which sees her window go. An app never built has no visit. */
+export function endCurrentVisit(): void {
+  if (built) endVisit(built);
 }
 
 export type AppOptions = {
@@ -159,7 +165,7 @@ export function createApp({
     conversations,
     closer,
     speaking,
-    lease: new Lease(now),
+    visit: null,
     weather,
   };
 }

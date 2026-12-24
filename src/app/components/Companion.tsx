@@ -50,8 +50,8 @@ export function Companion({
         className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[50%] bg-linear-to-t from-ink/85 via-ink/50 to-transparent"
       />
 
-      {/* Above the cover: what she remembers can be looked at while she is
-          open in another tab. */}
+      {/* Above the cover: what she remembers can be looked at while she
+          isn't in. */}
       <header className="absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-4 px-5 pt-4 sm:px-8 sm:pt-6">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 [text-shadow:0_1px_10px_rgb(29_24_56/0.45)]">
           <h1 className="font-serif text-[26px] leading-none">okaeri</h1>
@@ -74,28 +74,13 @@ export function Companion({
       </header>
 
       {!companion.entered && (
-        // Until she comes in by herself: loading, or open in another tab.
-        <div className="absolute inset-0 z-[25] flex flex-col items-center justify-center gap-4 bg-ink/40 backdrop-blur-sm">
-          {companion.elsewhere ? (
-            <>
-              <p className="text-[15px] text-white/85">
-                {character.name} is open in another tab.
-              </p>
-              <button
-                type="button"
-                className="rounded-full bg-white px-7 py-2.5 text-[15px] text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                onClick={() => void companion.enter(true)}
-              >
-                Open here
-              </button>
-            </>
-          ) : (
-            // Loaded, she waits only for the page to be looked at.
-            loading && (
-              <p className="text-[15px] text-white/80">
-                {companion.error ? "Reload to try again." : "Loading…"}
-              </p>
-            )
+        // Until she comes in by herself. Loaded, she waits only for the page
+        // to be looked at.
+        <div className="absolute inset-0 z-[25] flex items-center justify-center bg-ink/40 backdrop-blur-sm">
+          {loading && (
+            <p className="text-[15px] text-white/80">
+              {companion.error ? "Reload to try again." : "Loading…"}
+            </p>
           )}
         </div>
       )}

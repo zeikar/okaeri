@@ -18,7 +18,6 @@ vi.mock("../../../server/app", () => ({ getApp: () => app.current }));
 
 import { Conversations } from "../../../conversation/conversations";
 import { InMemoryMemory } from "../../../memory/in-memory-memory";
-import { Lease } from "../../../server/lease";
 import { openDatabase } from "../../../db/sqlite";
 import { POST } from "./route";
 
@@ -70,7 +69,7 @@ beforeEach(() => {
       timers: { setTimeout: () => undefined, clearTimeout: () => {} },
       idleMs: 60_000,
     }),
-    lease: new Lease(() => 1_000),
+    visit: "tab-1",
     speaking: {
       cueAsked: vi.fn((): string | null => null),
       notRaised: vi.fn(),
@@ -500,26 +499,27 @@ describe("POST /api/chat: speaking first", () => {
   });
 });
 
-describe("POST /api/chat: one tab at a time", () => {
+describe("POST /api/chat: only the visit's page", () => {
   it("refuses a request with no tab", async () => {
     const response = await post(JSON_HEADERS, undefined, undefined, null);
     expect(response.status).toBe(400);
     expect(generate).not.toHaveBeenCalled();
   });
 
-  it("serves only the tab holding the lease, writing nothing for another", async () => {
-    (app.current as { lease: Lease }).lease.take("tab-2");
+  it.each([
+    ["another page has claimed her", "tab-2"],
+    ["the page left", null],
+  ])("refuses a line once %s, writing nothing", async (_label, visit) => {
+    (app.current as { visit: string | null }).visit = visit;
     const response = await post(JSON_HEADERS);
     expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({ elsewhere: true });
     expect(generate).not.toHaveBeenCalled();
     expect(rows("SELECT * FROM turns")).toEqual([]);
   });
 
-  it("keeps no reply when another tab took over while the model worked", async () => {
-    const { lease } = app.current as { lease: Lease };
+  it("keeps no reply when another page claimed her while the model worked", async () => {
     generate.mockImplementation(async () => {
-      lease.take("tab-2", true);
+      (app.current as { visit: string | null }).visit = "tab-2";
       return { content: "late" };
     });
     const response = await post(JSON_HEADERS);

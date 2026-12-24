@@ -1,6 +1,6 @@
 import { getApp } from "../../../../server/app";
 import { errorKind } from "../../../../server/error-kind";
-import { tabIdOf } from "../../../../server/lease";
+import { tabIdOf } from "../../../../server/visit";
 import { refuseCaller } from "../../caller-check";
 
 const MAX_INPUT_ID_CHARS = 128;
@@ -37,12 +37,12 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { conversations, speaking, lease } = getApp();
-    // A tab that lost the lease writes nothing into the session of the one
-    // that took over.
-    if (!lease.keep(tab)) {
+    const { visit, conversations, speaking } = getApp();
+    // A page whose visit is over writes nothing into the session of the one
+    // that came after.
+    if (visit !== tab) {
       return Response.json(
-        { error: "Open in another tab", elsewhere: true },
+        { error: "This page is not the visit" },
         { status: 409 },
       );
     }

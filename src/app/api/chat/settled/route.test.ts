@@ -4,10 +4,12 @@ const conversations = vi.hoisted(() => ({
   settled: vi.fn(() => true),
 }));
 const speaking = vi.hoisted(() => ({ settled: vi.fn() }));
-const lease = vi.hoisted(() => ({ keep: vi.fn((_tab: string) => true) }));
-vi.mock("../../../../server/app", () => ({
-  getApp: () => ({ conversations, speaking, lease }),
+const app = vi.hoisted(() => ({
+  conversations,
+  speaking,
+  visit: "tab-1" as string | null,
 }));
+vi.mock("../../../../server/app", () => ({ getApp: () => app }));
 
 import { POST } from "./route";
 
@@ -16,7 +18,7 @@ function post(body: unknown, contentType = "application/json") {
     new Request("http://127.0.0.1:3003/api/chat/settled", {
       method: "POST",
       headers: { "content-type": contentType },
-      // From the tab holding the lease, unless a test says otherwise.
+      // From the page whose visit it is, unless a test says otherwise.
       body: JSON.stringify(
         body !== null && typeof body === "object"
           ? { tab: "tab-1", ...body }
@@ -28,6 +30,7 @@ function post(body: unknown, contentType = "application/json") {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  app.visit = "tab-1";
 });
 
 describe("POST /api/chat/settled", () => {
@@ -64,12 +67,14 @@ describe("POST /api/chat/settled", () => {
     expect(errorLog).toHaveBeenCalledWith("Failed to write her line: Error");
   });
 
-  it("refuses a report with no tab, and one from a tab without the lease", async () => {
+  it("refuses a report with no tab, and one from a page that isn't the visit", async () => {
     expect(
       (await post({ inputId: "u", heard: true, tab: undefined })).status,
     ).toBe(400);
-    lease.keep.mockReturnValueOnce(false);
-    expect((await post({ inputId: "u", heard: true })).status).toBe(409);
+    for (const visit of ["tab-2", null]) {
+      app.visit = visit;
+      expect((await post({ inputId: "u", heard: true })).status).toBe(409);
+    }
     expect(conversations.settled).not.toHaveBeenCalled();
   });
 });

@@ -5,9 +5,9 @@ import { readLLMConfig } from "../llm-config";
 import { boundReply } from "../reply-budget";
 import { getApp } from "../../../server/app";
 import { errorKind } from "../../../server/error-kind";
-import { tabIdOf } from "../../../server/lease";
 import { createProvider } from "../../../server/llm";
 import { turnPrompt } from "../../../server/turn-prompt";
+import { tabIdOf } from "../../../server/visit";
 
 /** The upstream HTTP status, if the error's cause carries one. */
 function upstreamStatus(error: unknown): number | undefined {
@@ -65,10 +65,10 @@ export async function POST(request: Request) {
   let conversations;
   try {
     app = getApp();
-    // Only the tab holding the lease talks to her (docs/design.md 3).
-    if (!app.lease.keep(tab)) {
+    // Only the page whose visit it is talks to her (docs/design.md 3).
+    if (app.visit !== tab) {
       return Response.json(
-        { error: "Open in another tab", elsewhere: true },
+        { error: "This page is not the visit" },
         { status: 409 },
       );
     }
@@ -110,10 +110,10 @@ export async function POST(request: Request) {
     });
 
     const message = boundReply(result.content);
-    // Taken over while the model worked: the reply belongs to no visit now.
-    if (!app.lease.keep(tab)) {
+    // The visit ended while the model worked: the reply belongs to none now.
+    if (app.visit !== tab) {
       return Response.json(
-        { error: "Open in another tab", elsewhere: true },
+        { error: "This page is not the visit" },
         { status: 409 },
       );
     }

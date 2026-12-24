@@ -23,10 +23,9 @@ import {
   RETURN_AFTER_MS,
   SILENCE_MS,
 } from "../../conversation/speak-policy";
-import { LEASE_RENEW_MS } from "../../server/lease";
 import {
-  claimLease,
-  OpenElsewhereError,
+  claimVisit,
+  NotTheVisitError,
   reportLeaving,
   reportMoment,
   reportSettled,
@@ -73,23 +72,12 @@ function gazeFor(
 export interface Companion {
   status: CompanionStatus;
   /**
-   * True once this tab has her: it comes in by itself when the stage is
-   * ready and the tab is seen, and her greeting may follow.
+   * True while this page is the visit: it enters by itself when the stage is
+   * ready and the page is seen, and her greeting may follow.
    */
   entered: boolean;
-  /**
-   * She is open in another tab: entering was refused, or the other tab took
-   * her over. `enter(true)` takes her back.
-   */
-  elsewhere: boolean;
   caption: string;
   error: string | null;
-  /**
-   * Takes this tab's lease, from another tab with `takeOver` ("Open here"),
-   * then she greets if the server says so. Called by itself when the page
-   * is first looked at.
-   */
-  enter(takeOver?: boolean): Promise<void>;
   /** A typed line. It cuts her line in progress, since the latest input wins. */
   send(text: string): void;
   /** Whether the user is writing to her: she listens while they are. */
@@ -119,18 +107,17 @@ export function useCompanion({
   const [caption, setCaption] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [visible, setVisible] = useState(true);
-  const [elsewhere, setElsewhere] = useState(false);
-  // This tab's id for the lease (docs/design.md 3): one tab talks to her.
+  // This page's id for the visit (docs/design.md 3): one page talks to her.
   const [tab] = useState(() => crypto.randomUUID());
   // Bumped after a silence tick, so the next one is armed.
   const [silenceTicks, setSilenceTicks] = useState(0);
 
   const stageRef = useRef<Stage | null>(null);
-  // Read synchronously, so she cannot enter twice at once.
+  // Read synchronously, so she cannot enter twice at once. It stays set, so a
+  // page that lost her, or couldn't claim her, doesn't enter by itself again.
   const enteringRef = useRef(false);
-  const takeOverAskedRef = useRef(false);
   // Read by callbacks that outlive a render: a cue that arrives after this
-  // tab lost the lease is dropped.
+  // page lost the visit is dropped.
   const enteredRef = useRef(false);
   // Only the latest input's outcome is shown: an older one settles `cancelled`
   // when a newer one retires it.
@@ -206,7 +193,7 @@ export function useCompanion({
         // was for Gemini, docs/design.md 2).
         const llm = createLLMManager(
           createRemoteLLMClient({
-            // The tab rides in the address: the client sends no headers.
+            // The page's id rides in the address: the client sends no headers.
             apiEndpoint: `/api/chat?tab=${tab}`,
             timeoutMs: CLIENT_LLM_TIMEOUT_MS,
           }),
@@ -315,32 +302,17 @@ export function useCompanion({
     };
   }, [canvasContainerRef, character, tab]);
 
-  // Another tab took her over: she stops, and this tab goes back to its
-  // cover, which offers to take her back.
+  // The server refused this page: its visit is over. She stops, and the page
+  // goes back to its cover until it is reloaded.
   const lose = useCallback(() => {
     if (!enteredRef.current) return;
     enteredRef.current = false;
-    enteringRef.current = false;
     stageRef.current?.brain.interrupt().catch((interruptError: unknown) => {
       console.error("Failed to stop her line:", interruptError);
     });
     setEntered(false);
-    setElsewhere(true);
-    setError(null);
+    setError("Her visit on this page is over. Reload to bring her back.");
   }, []);
-
-  // Renews the lease; lost, this tab gives her up. A failed renewal changes
-  // nothing, since the lease outlives many of them.
-  const checkLease = useCallback(() => {
-    claimLease(tab, "renew")
-      .then((held) => {
-        if (!held) lose();
-      })
-      .catch((renewError: unknown) => {
-        if (renewError instanceof OpenElsewhereError) lose();
-        else console.error("Failed to renew the lease:", renewError);
-      });
-  }, [lose, tab]);
 
   const submit = useCallback(
     (input: BrainInput) => {
@@ -352,21 +324,23 @@ export function useCompanion({
       const brainTurn = stage.brain.submit(input);
       void brainTurn.done.then((result) => {
         // The server writes her line only once it hears how the turn settled.
-        reportSettled(tab, brainTurn.id, result);
+        reportSettled(tab, brainTurn.id, result).catch(
+          (reportError: unknown) => {
+            if (reportError instanceof NotTheVisitError) lose();
+            else console.error("Failed to report her line:", reportError);
+          },
+        );
         if (stageRef.current !== stage || latestTurnRef.current !== turn)
           return;
         setWaiting(false);
         if (result.status === "failed") {
           console.error(`Her line failed at ${result.stage}:`, result.error);
-          // Refused because another tab took her over: the cover
-          // already says so. The chat client doesn't say why a request was
-          // refused, so the lease is checked now rather than at its renewal.
+          // Once the visit is lost, the line saying to reload stays.
           if (enteredRef.current) setError(result.error.message);
-          checkLease();
         }
       });
     },
-    [checkLease, tab],
+    [lose, tab],
   );
 
   /**
@@ -383,15 +357,14 @@ export function useCompanion({
       try {
         cue = await reportMoment(tab, event);
       } catch (reportError) {
-        if (reportError instanceof OpenElsewhereError) {
+        if (reportError instanceof NotTheVisitError) {
           lose();
           return;
         }
         console.error(`Failed to report the ${event}:`, reportError);
       }
-      // The user spoke meanwhile, the tab was hidden, or another tab took
-      // her over: no talking over their line, and nothing said to an empty
-      // room.
+      // The user spoke meanwhile, the window was hidden, or the visit was
+      // lost: no talking over their line, and nothing said to an empty room.
       if (
         cue === null ||
         !enteredRef.current ||
@@ -406,57 +379,34 @@ export function useCompanion({
     [lose, submit, tab],
   );
 
-  const enter = useCallback(
-    async (takeOver = false) => {
-      const stage = stageRef.current;
-      if (!stage) return;
-      if (enteringRef.current) {
-        // "Open here" clicked while a plain try (on focus) is in flight:
-        // taken up if that try is refused. Once she is here, there is
-        // nothing to take.
-        if (takeOver && !enteredRef.current) takeOverAskedRef.current = true;
-        return;
-      }
-      enteringRef.current = true;
-      // Without an answer she is let in: the entry that follows keeps the lease
-      // if no other tab took it last, and otherwise sends her back here.
-      let held = true;
-      let take = takeOver;
-      for (;;) {
-        try {
-          held = await claimLease(tab, "claim", take);
-        } catch (claimError) {
-          console.error("Failed to claim the lease:", claimError);
-        }
-        if (held || take || !takeOverAskedRef.current) break;
-        take = true;
-      }
-      takeOverAskedRef.current = false;
-      if (stageRef.current !== stage || !held) {
-        enteringRef.current = false;
-        setElsewhere(!held);
-        return;
-      }
-      setElsewhere(false);
-      enteredRef.current = true;
-      setEntered(true);
-      // The server closes what an earlier tab left open and decides whether
-      // she speaks first, which can wait on a close still running; she shows
-      // as idle meanwhile. Without an answer she stays quiet and still talks.
-      await speakIfCued("enter");
-    },
-    [speakIfCued, tab],
-  );
+  const enter = useCallback(async () => {
+    const stage = stageRef.current;
+    if (!stage || enteringRef.current) return;
+    enteringRef.current = true;
+    try {
+      await claimVisit(tab);
+    } catch (claimError) {
+      console.error("Failed to claim her:", claimError);
+      if (stageRef.current === stage) setError(getErrorMessage(claimError));
+      return;
+    }
+    if (stageRef.current !== stage) return;
+    enteredRef.current = true;
+    setEntered(true);
+    // The server closes what an earlier page left open and decides whether
+    // she speaks first, which can wait on a close still running; she shows
+    // as idle meanwhile, and the user can already write. Without an answer
+    // she stays quiet and still talks.
+    await speakIfCued("enter");
+  }, [speakIfCued, tab]);
 
   // She comes in by herself once the stage is ready and the page is looked
-  // at: visible and focused, so a tab opened in the background or a window
-  // left behind others doesn't start a visit nobody sees. A tab she is open
-  // elsewhere for tries again, never taking her, each time it is focused,
-  // so it comes in once the other tab has closed.
+  // at: visible and focused, so a window left behind others doesn't start a
+  // visit nobody sees.
   useEffect(() => {
     if (!ready || entered) return;
     const lookedAt = () => !document.hidden && document.hasFocus();
-    if (!elsewhere && lookedAt()) {
+    if (lookedAt()) {
       void enter();
       return;
     }
@@ -469,16 +419,9 @@ export function useCompanion({
       window.removeEventListener("focus", onLook);
       document.removeEventListener("visibilitychange", onLook);
     };
-  }, [ready, entered, elsewhere, enter]);
+  }, [ready, entered, enter]);
 
-  // The lease is renewed while she is open here.
-  useEffect(() => {
-    if (!entered) return;
-    const timer = setInterval(checkLease, LEASE_RENEW_MS);
-    return () => clearInterval(timer);
-  }, [entered, checkLease]);
-
-  // A tab hidden a while greets like an entry when it comes back; a hidden
+  // A window hidden a while greets like an entry when it comes back; a hidden
   // one makes no silence remarks.
   useEffect(() => {
     if (!entered) return;
@@ -563,8 +506,8 @@ export function useCompanion({
     return () => clearTimeout(timer);
   }, [idle, silenceTicks, speakIfCued]);
 
-  // Leaving the page (closing the tab, reloading) ends the session now
-  // rather than N minutes later.
+  // Leaving the page (closing the window, reloading) ends the visit now
+  // rather than its session N minutes later.
   useEffect(() => {
     if (!entered) return;
     const onPageHide = (event: PageTransitionEvent) => {
@@ -610,10 +553,8 @@ export function useCompanion({
   return {
     status,
     entered,
-    elsewhere,
     caption,
     error,
-    enter,
     send,
     setTyping,
     camera: cameraStatus,

@@ -1,30 +1,27 @@
 import { getApp } from "../../../server/app";
 import { errorKind } from "../../../server/error-kind";
-import { tabIdOf } from "../../../server/lease";
+import { endVisit, tabIdOf } from "../../../server/visit";
 import { refuseCaller } from "../caller-check";
 
 /**
- * The browser's visit events (docs/design.md 3, 4.1, 4.3), each from one tab.
+ * The page's visit events (docs/design.md 3, 4.1, 4.3).
  *
- * - `claim`, at the entry, takes the lease (`takeOver` takes it from another
- *   tab) and answers whether this tab holds it; `renew`, every few seconds,
- *   keeps it, and answers the same.
- * - `enter`, after a claim, closes a session an earlier tab left open,
+ * - `claim`, at the entry, makes this page the visit, in place of any other:
+ *   the newest page is the one the user is looking at.
+ * - `enter`, after a claim, closes a session an earlier page left open,
  *   retries the memory step of earlier closes and answers with the cue for
- *   her greeting, or null when she stays quiet. `return`, a tab visible
+ *   her greeting, or null when she stays quiet. `return`, a window visible
  *   again after a while, `back`, the user seen by the camera again after
  *   stepping away, and `silence`, the app open and quiet a while, answer the
  *   same way.
- * - `leave`, sent on `pagehide`, closes this visit's session and frees the
- *   lease.
+ * - `leave`, sent on `pagehide`, ends the visit (visit.ts).
  *
- * Only the lease holder is served; another tab gets 409, and its `leave`
- * changes nothing, so it can't close the session of the tab that took over.
- * Only `claim` takes the lease; the rest only keep it (lease.ts).
+ * Only `claim` starts a visit. A page that isn't the visit gets 409, and its
+ * `leave` changes nothing, so a page a reload replaced can't end the visit
+ * of the one that replaced it.
  */
 const EVENTS = [
   "claim",
-  "renew",
   "enter",
   "return",
   "back",
@@ -54,35 +51,30 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { conversations, speaking, lease } = getApp();
-    if (event === "claim" || event === "renew") {
-      const held =
-        event === "claim"
-          ? lease.take(tab, fields.takeOver === true)
-          : lease.keep(tab);
-      return Response.json({ success: true, held });
-    }
-    if (event === "leave") {
-      // Only the tab whose visit it is closes it; a leave never takes the lease.
-      if (lease.isLast(tab)) {
-        conversations.left();
-        lease.release(tab);
-      }
+    const app = getApp();
+    if (event === "claim") {
+      app.visit = tab;
       return Response.json({ success: true });
     }
-    if (!lease.keep(tab)) {
+    const isVisit = () => app.visit === tab;
+    if (event === "leave") {
+      if (isVisit()) endVisit(app);
+      return Response.json({ success: true });
+    }
+    if (!isVisit()) {
       return Response.json(
-        { error: "Open in another tab", elsewhere: true },
+        { error: "This page is not the visit" },
         { status: 409 },
       );
     }
+    const { speaking } = app;
     const cue =
       event === "enter"
-        ? await speaking.enter()
+        ? await speaking.enter(isVisit)
         : event === "return"
-          ? await speaking.returned()
+          ? await speaking.returned(isVisit)
           : event === "back"
-            ? await speaking.back()
+            ? await speaking.back(isVisit)
             : speaking.silence();
     return Response.json({ success: true, cue });
   } catch (error) {

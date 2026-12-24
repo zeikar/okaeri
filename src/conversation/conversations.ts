@@ -52,8 +52,8 @@ export class Conversations {
   private readonly onClosed: (sessionId: string) => void;
   private idleTimer: unknown = undefined;
   /**
-   * When this visit's entry was reported; 0 until one is (a server started
-   * mid-visit), which makes `liveLineCount` count more, never less.
+   * When this visit's entry was reported; 0 until one is, which makes
+   * `liveLineCount` count more, never less.
    */
   private visitStartedAt = 0;
 
