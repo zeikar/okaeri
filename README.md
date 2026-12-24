@@ -158,11 +158,25 @@ against a stub model.
 `pnpm build:mac` packages the app into `dist/`, signed ad hoc and without
 updates. To release, push a `v*` tag, which gives the version: GitHub builds,
 signs and publishes it, and installed apps update to it. A tag such as
-`v0.2.0-rc.1` makes a prerelease, which none updates to. The workflow signs
-with a self-signed code-signing certificate, from three repository secrets:
-`OKAERI_SIGN_P12` (base64), `OKAERI_SIGN_P12_PASSWORD` and
-`OKAERI_SIGN_IDENTITY` (its name). Keep the certificate: an app signed with
-one never updates to a release signed with another.
+`v0.2.0-rc.1` makes a prerelease, which none updates to; installed by hand, it
+doesn't update to `0.2.0` itself either, only to a later version.
+
+The workflow signs with a self-signed certificate, made once, in a folder
+outside the repository:
+
+```sh
+/usr/bin/openssl req -x509 -newkey rsa:2048 -days 7300 -keyout key.pem -out cert.pem \
+  -config <(printf '%s\n' '[req]' 'distinguished_name=dn' 'x509_extensions=ext' \
+    'prompt=no' '[dn]' 'CN=okaeri release signing' '[ext]' \
+    'keyUsage=critical,digitalSignature' 'extendedKeyUsage=critical,codeSigning')
+/usr/bin/openssl pkcs12 -export -inkey key.pem -in cert.pem -out okaeri-signing.p12
+```
+
+(`security` can't read a `.p12` from Homebrew's OpenSSL 3.) It goes into three
+repository secrets: `OKAERI_SIGN_P12` (the `.p12` in base64),
+`OKAERI_SIGN_P12_PASSWORD`, and `OKAERI_SIGN_IDENTITY`, which is
+`okaeri release signing`. Keep the `.p12` and its password somewhere safe: an
+app signed with one certificate never updates to a release signed with another.
 
 `pnpm eval` plays the evaluation sets, 28 scenarios for each character, in
 the language she speaks: Stella's in English

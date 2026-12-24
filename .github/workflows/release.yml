@@ -12,7 +12,7 @@ jobs:
   release:
     runs-on: macos-latest
     env:
-      SIGN_IDENTITY: ${{ secrets.OKAERI_SIGN_IDENTITY }}
+      OKAERI_SIGN_IDENTITY: ${{ secrets.OKAERI_SIGN_IDENTITY }}
     steps:
       # Signed as another app, a release could never update the ones before it.
       - name: Check signing secrets
@@ -20,9 +20,9 @@ jobs:
           P12: ${{ secrets.OKAERI_SIGN_P12 }}
           P12_PASSWORD: ${{ secrets.OKAERI_SIGN_P12_PASSWORD }}
         run: |
-          for name in SIGN_IDENTITY P12 P12_PASSWORD; do
+          for name in OKAERI_SIGN_IDENTITY P12 P12_PASSWORD; do
             if [ -z "${!name}" ]; then
-              echo "::error::The OKAERI_SIGN_* secret for $name is not set."
+              echo "::error::A signing secret is not set: $name."
               exit 1
             fi
           done
@@ -70,7 +70,6 @@ jobs:
 
       - name: Build
         env:
-          OKAERI_SIGN_IDENTITY: ${{ secrets.OKAERI_SIGN_IDENTITY }}
           # GitHub's latest leaves out prereleases, so one reaches nobody.
           MAIN_VITE_UPDATE_FEED: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
         run: pnpm build:mac "-c.extraMetadata.version=$VERSION"
@@ -79,7 +78,7 @@ jobs:
         run: |
           APP=dist/mac-arm64/okaeri.app
           codesign --verify --deep --strict "$APP"
-          codesign -dv --verbose=2 "$APP" 2>&1 | grep -xF "Authority=$SIGN_IDENTITY"
+          codesign -dv --verbose=2 "$APP" 2>&1 | grep -xF "Authority=$OKAERI_SIGN_IDENTITY"
 
       # The feed of Squirrel.Mac, which okaeri updates by; `sha256` is
       # install.sh's.

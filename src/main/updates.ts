@@ -1,6 +1,5 @@
 import { autoUpdater } from "electron";
 
-import { errorKind } from "../server/error-kind";
 import { host, setHost } from "../server/host";
 
 /**
@@ -19,9 +18,10 @@ const CHECK_EVERY_MS = 6 * 60 * 60_000;
 export function watchForUpdates(): void {
   if (!FEED) return;
   autoUpdater.setFeedURL({ url: FEED, serverType: "json" });
-  // Offline is normal; the next check tries again.
+  // Offline is normal; the next check tries again. The message is macOS's or
+  // the updater's own, so nothing of the user's is in it.
   autoUpdater.on("error", (error) => {
-    console.error(`Failed to update: ${errorKind(error)}`);
+    console.error(`Failed to update: ${error.message}`);
   });
   const timer = setInterval(
     () => autoUpdater.checkForUpdates(),
