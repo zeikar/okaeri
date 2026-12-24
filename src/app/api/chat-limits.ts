@@ -1,6 +1,6 @@
 /**
- * Bounds for the chat route, an unauthenticated proxy onto `OPENAI_API_KEY`
- * or a local model server (`llm-config.ts`), so the defence is shape: the
+ * Bounds for the chat route, an unauthenticated proxy onto the user's OpenAI
+ * key or a local model server (`llm-config.ts`), so the defence is shape: the
  * model comes from the server's config, never the request, and what one
  * request can carry is bounded. Only her own window reaches it, on
  * app://okaeri, and there is deliberately no rate limiting or request
@@ -94,8 +94,8 @@ export const MAX_INPUT_CHARS = 300;
 
 /**
  * Pinned so the route picks the OpenAI model it pays for instead of
- * inheriting the provider default. A local server's model is named in
- * `OKAERI_LLM_MODEL` instead.
+ * inheriting the provider default. A local server's model is the one chosen
+ * in Settings, or named in `OKAERI_LLM_MODEL`.
  */
 export const CHAT_OPENAI_MODEL = "gpt-5.6-terra";
 

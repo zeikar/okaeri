@@ -1,12 +1,13 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { app, BrowserWindow, Menu, session, Tray } from "electron";
+import { app, BrowserWindow, Menu, safeStorage, session, Tray } from "electron";
 
 import trayIcon from "../../resources/trayTemplate.png?asset";
 import { endCurrentVisit } from "../server/app";
 import { errorKind } from "../server/error-kind";
-import { setHost } from "../server/host";
+import { host, setHost } from "../server/host";
+import { createSettingsStore, settingsEnv } from "../server/settings";
 import { handleScheme, registerScheme } from "./protocol";
 import { isCameraAlone, isOwnPage, PAGE_URL } from "./renderer-trust";
 
@@ -17,6 +18,11 @@ if (!app.isPackaged) {
   // Dev keeps its own data, so it never opens the installed app's memory.
   app.setPath("userData", resolve(process.env.OKAERI_USER_DATA_DIR || ".data"));
   if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+} else {
+  // The SDK reads some of these itself, such as another base URL for the key.
+  for (const name of Object.keys(process.env)) {
+    if (name.startsWith("OPENAI_")) delete process.env[name];
+  }
 }
 
 // One database, one of her: a second launch shows the first one's window. The
@@ -32,6 +38,36 @@ setHost({
 });
 
 registerScheme();
+
+/**
+ * Reads what Settings saved and has the host go by it. After `ready`:
+ * `safeStorage` can't decrypt before.
+ */
+async function applySettings(): Promise<void> {
+  const settings = await createSettingsStore({
+    file: join(app.getPath("userData"), "settings.json"),
+    cipher: {
+      encrypt: (text) => safeStorage.encryptStringAsync(text),
+      decrypt: async (encrypted) =>
+        (await safeStorage.decryptStringAsync(encrypted)).result,
+    },
+  });
+  const env = settingsEnv(settings.stored, host().env());
+  setHost({ ...host(), env: () => env, settings, restart });
+}
+
+/** Long enough for the save's answer to be shown, not only to arrive. */
+const RESTART_DELAY_MS = 1_000;
+
+function restart(): void {
+  setTimeout(() => {
+    // The new process starts once this one is gone, and its lock with it.
+    if (app.isPackaged) app.relaunch();
+    // A relaunch would lose electron-vite's dev server.
+    else console.log("Settings saved: start her again to use them.");
+    app.quit();
+  }, RESTART_DELAY_MS);
+}
 
 function openWindow(): void {
   const window = new BrowserWindow({
@@ -110,7 +146,8 @@ app.on("window-all-closed", () => {});
 // A memory step in progress isn't waited for; the next entry retries it.
 app.on("before-quit", leave);
 
-void app.whenReady().then(() => {
+void app.whenReady().then(async () => {
+  await applySettings();
   handleScheme();
   guardPermissions();
   addTray();

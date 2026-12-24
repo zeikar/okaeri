@@ -1,8 +1,9 @@
 /**
- * The one LLM config every call uses (docs/design.md 3), read from the host's
- * settings (the environment by default): OpenAI by default, or any
- * OpenAI-compatible server, such as a local model, when `OKAERI_LLM_BASE_URL`
- * is set.
+ * The one LLM config every call uses (docs/design.md 3): OpenAI by default, or
+ * any OpenAI-compatible server, such as a local model, when
+ * `OKAERI_LLM_BASE_URL` is set. The names are the environment variables', but
+ * what they hold is the host's: what Settings saved, mapped onto them
+ * (`src/server/settings.ts`), or the environment itself.
  */
 import { host } from "../../server/host";
 import { CHAT_OPENAI_MODEL, CLIENT_LLM_TIMEOUT_MS } from "./chat-limits";
@@ -22,6 +23,12 @@ export interface LLMConfig {
 
 /** The server's default bound on one LLM request. */
 export const DEFAULT_LLM_TIMEOUT_MS = 30_000;
+/**
+ * The longest it can be set to: room for the request's trip and parsing, so
+ * the server's timeout, with its clearer error, fires before the page gives
+ * up.
+ */
+export const MAX_LLM_TIMEOUT_MS = CLIENT_LLM_TIMEOUT_MS - 10_000;
 
 /**
  * Context sizes when `OKAERI_LLM_CONTEXT_TOKENS` is unset: a window any local
@@ -31,7 +38,7 @@ export const DEFAULT_LLM_TIMEOUT_MS = 30_000;
 export const DEFAULT_LOCAL_CONTEXT_TOKENS = 4_096;
 export const DEFAULT_OPENAI_CONTEXT_TOKENS = 128_000;
 /** Below this, a close's instructions leave no room for the conversation. */
-const MIN_CONTEXT_TOKENS = DEFAULT_LOCAL_CONTEXT_TOKENS;
+export const MIN_CONTEXT_TOKENS = DEFAULT_LOCAL_CONTEXT_TOKENS;
 
 export type LLMConfigResult =
   | { ok: true; config: LLMConfig }
@@ -43,9 +50,6 @@ export function readLLMConfig(
   const baseURL = env.OKAERI_LLM_BASE_URL?.trim() || undefined;
   const model = env.OKAERI_LLM_MODEL?.trim() || undefined;
 
-  // Room for the request's trip and parsing, so the server's timeout, with
-  // its clearer error, fires before the browser gives up.
-  const maxTimeoutMs = CLIENT_LLM_TIMEOUT_MS - 10_000;
   let timeoutMs = DEFAULT_LLM_TIMEOUT_MS;
   const rawTimeout = env.OKAERI_LLM_TIMEOUT_MS?.trim();
   if (rawTimeout) {
@@ -53,11 +57,11 @@ export function readLLMConfig(
     if (
       !Number.isInteger(timeoutMs) ||
       timeoutMs <= 0 ||
-      timeoutMs > maxTimeoutMs
+      timeoutMs > MAX_LLM_TIMEOUT_MS
     ) {
       return {
         ok: false,
-        error: `OKAERI_LLM_TIMEOUT_MS must be a whole number of ms up to ${maxTimeoutMs}`,
+        error: `OKAERI_LLM_TIMEOUT_MS must be a whole number of ms up to ${MAX_LLM_TIMEOUT_MS}`,
       };
     }
   }

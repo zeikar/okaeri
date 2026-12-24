@@ -14,6 +14,7 @@ vi.mock("../app/api/character/model/route", () =>
 vi.mock("../app/api/chat/route", () => named("POST", "chat"));
 vi.mock("../app/api/chat/settled/route", () => named("POST", "chat/settled"));
 vi.mock("../app/api/memory/route", () => named("POST", "memory"));
+vi.mock("../app/api/settings/route", () => named("POST", "settings"));
 vi.mock("../app/api/tts/route", () => named("POST", "tts"));
 vi.mock("../app/api/vision/[file]/route", () => named("GET", "vision"));
 vi.mock("../app/api/visit/route", () => named("POST", "visit"));
@@ -32,6 +33,7 @@ describe("handleApi", () => {
     ["POST", "/api/chat?tab=t1", "chat"],
     ["POST", "/api/chat/settled", "chat/settled"],
     ["POST", "/api/memory", "memory"],
+    ["POST", "/api/settings", "settings"],
     ["POST", "/api/tts", "tts"],
     ["GET", "/api/vision/vision_wasm_internal.js", "vision"],
     ["GET", "/api/vision/blaze_face_short_range.tflite", "vision"],

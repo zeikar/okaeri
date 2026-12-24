@@ -4,6 +4,8 @@
  */
 import { join } from "node:path";
 
+import type { SettingsStore } from "./settings";
+
 export type Host = {
   /** Where `characters/`, `vision/` and `node_modules/` are. */
   resourcesDir: string;
@@ -11,6 +13,10 @@ export type Host = {
   databasePath: string;
   /** The settings, under the environment variables' names. */
   env: () => Record<string, string | undefined>;
+  /** What the settings sheet saves; none under tests and `pnpm eval`. */
+  settings?: SettingsStore;
+  /** Starts her again, once the answer to the save that asked has gone out. */
+  restart?: () => void;
 };
 
 let current: Host = {
