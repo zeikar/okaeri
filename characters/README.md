@@ -1,12 +1,13 @@
 # Characters
 
-A character is one folder here. `OKAERI_CHARACTER` names the folder the app
-uses, `stella` by default. The folder's name is her id: it must be lowercase
-letters, digits, `-` and `_`, and what she remembers is kept under it. Rename
-the folder and she starts over; edit it in place and she keeps her memory.
-The server reads her once, so an edit to `character.json` or a changed
-`OKAERI_CHARACTER` shows after a restart; a model file edited in place shows
-on the next load.
+A character is one folder here. Settings lists them and picks the one the app
+uses, `stella` by default. The installed app has only the folders it was built
+with, so to edit one or add your own, run from source (`pnpm dev`). The
+folder's name is her id: it must be lowercase letters, digits, `-` and `_`,
+and what she remembers is kept under it. Rename the folder and she starts
+over; edit it in place and she keeps her memory. The app reads her once, so an
+edit to `character.json` shows after a restart; a model file edited in place
+shows on the next load.
 
 ```
 characters/
@@ -40,15 +41,16 @@ characters/
 | `description`         | no       | Who she is, in a line.                                                                                                                                                     |
 | `personality`         | no       | How she talks and behaves, including the language she speaks by default. `description` and `personality` together are at most 5000 characters.                           |
 | `voice.volume`        | no       | 0 to 1.                                                                                                                                                                    |
-| `voice.rate`, `pitch` | no       | For the browser's Web Speech voice.                                                                                                                                        |
+| `voice.rate`, `pitch` | no       | For the Web Speech voice, used when `pnpm tts` isn't running.                                                                                                              |
 | `voice.instructions`  | no       | Her speaking style, sent to a voice that takes one (at most 300 characters).                                                                                               |
 | `localVoice`          | yes      | The local voice `pnpm tts` speaks with, `voice` and `language`, by the names Qwen3-TTS CustomVoice knows them under; its model card lists them.                            |
 | `model`               | yes      | The file in this folder that is her model: an [Iki](https://github.com/zeikar/iki) model (`.iki`). If it declares a `Listening` loop she plays it while you write to her, and a `Thinking` loop while her reply is on its way; without them she stays in her idle. Her eyes are held on you except while she thinks, so only the `Thinking` loop's eye curves show. |
 | `background.image`    | no       | Her room, drawn behind her: a `webp`, `png`, `avif` or `jpg` file in this folder. Make the window panes transparent and the page draws the sky at the local hour through them, and tints the room by the same hour, so draw it in plain daylight. It covers the page and is cropped from the middle, so a narrow window shows its middle only. Without one she stands against the sky. |
 | `background.lamp`     | no       | `{ "x", "y" }`, each 0 to 1 from the image's top-left: the lamp that glows at night. |
 
-An unknown field is an error, so a typo doesn't go unnoticed: the page fails
-to load, and the server's log says what is wrong with the file.
+An unknown field is an error, so a typo doesn't go unnoticed: Settings leaves
+her out of its list, and if she was the one saved there the app uses Stella
+and logs that it did.
 
 ## okaeri, stella
 

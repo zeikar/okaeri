@@ -2,9 +2,9 @@
 
 The model of the camera's face detector (docs/design.md 4.9), served by the
 app at `/api/vision` along with MediaPipe's runtime from
-`node_modules/@mediapipe/tasks-vision/wasm`, so the browser fetches nothing
+`node_modules/@mediapipe/tasks-vision/wasm`, so the page fetches nothing
 from elsewhere. The library's own usage logging to Google is blocked by the
-app's `connect-src` policy (`next.config.ts`).
+app's `connect-src` policy (`src/main/protocol.ts`).
 
 - `blaze_face_short_range.tflite`: MediaPipe's BlazeFace short-range face
   detector, float16, from

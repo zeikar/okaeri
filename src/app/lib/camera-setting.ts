@@ -1,8 +1,8 @@
 import { useCallback, useSyncExternalStore } from "react";
 
 /**
- * Whether the user turned the camera on, kept in this browser: the camera
- * is this machine's, and the setting goes with it, not with her memory.
+ * Whether the user turned the camera on, kept in the page's storage: the
+ * camera is this machine's, and the setting goes with it, not with her memory.
  */
 const KEY = "okaeri.camera";
 const listeners = new Set<() => void>();
