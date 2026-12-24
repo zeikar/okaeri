@@ -147,8 +147,9 @@ Checks: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`,
 `pnpm build`. `pnpm test:e2e` builds the app and runs it with Playwright
 against a stub model.
 
-`pnpm build:mac` packages the app into `dist/`. Pushing a `v*` tag builds it on
-GitHub and publishes the release.
+`pnpm build:mac` packages the app into `dist/`. To release, set `version` in
+`package.json`, which names the files, then push it with a matching `v*` tag:
+GitHub builds the app and publishes it.
 
 `pnpm eval` plays the evaluation sets, 28 scenarios for each character, in
 the language she speaks: Stella's in English
