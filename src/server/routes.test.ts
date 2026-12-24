@@ -16,6 +16,10 @@ vi.mock("../app/api/chat/settled/route", () => named("POST", "chat/settled"));
 vi.mock("../app/api/memory/route", () => named("POST", "memory"));
 vi.mock("../app/api/settings/route", () => named("POST", "settings"));
 vi.mock("../app/api/tts/route", () => named("POST", "tts"));
+vi.mock("../app/api/update/route", () => ({
+  ...named("GET", "update"),
+  ...named("POST", "update/install"),
+}));
 vi.mock("../app/api/vision/[file]/route", () => named("GET", "vision"));
 vi.mock("../app/api/visit/route", () => named("POST", "visit"));
 vi.mock("../app/api/weather/route", () => named("GET", "weather"));
@@ -37,6 +41,8 @@ describe("handleApi", () => {
     ["POST", "/api/tts", "tts"],
     ["GET", "/api/vision/vision_wasm_internal.js", "vision"],
     ["GET", "/api/vision/blaze_face_short_range.tflite", "vision"],
+    ["GET", "/api/update", "update"],
+    ["POST", "/api/update", "update/install"],
     ["POST", "/api/visit", "visit"],
     ["GET", "/api/weather", "weather"],
   ])("sends %s %s to its route", async (method, path, name) => {

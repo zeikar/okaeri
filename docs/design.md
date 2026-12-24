@@ -120,15 +120,23 @@ the machine on its own (analytics, CDN fetches).
   It lets a failed close be retried with nothing lost, and lets a new memory
   backend be filled from past conversations. The memory screen can delete it.
 - **No daemon.** Closing the window leaves the app in the tray, so that the
-  session's close can finish; nothing else is scheduled there. Quit, in the
-  tray's menu, doesn't wait for it: what is unfinished is retried at the next
-  entry. On open, her state is computed from the time passed since
-  `lastSeenAt`.
+  session's close can finish; only the check for a newer version is scheduled
+  there. Quit, in the tray's menu, doesn't wait for a close: what is unfinished
+  is retried at the next entry. On open, her state is computed from the time
+  passed since `lastSeenAt`.
 - **Rules decide, the LLM talks.** Whether to speak is a pure-function policy,
   as in ikiru's `director/policy.ts`. The LLM is called only once the policy
   has decided to speak.
 - **A gap in Charivo is fixed in Charivo and released,** not worked around
   here.
+- **She updates herself, signed by a certificate of our own.** Electron's
+  `autoUpdater` (Squirrel.Mac) installs only an update that meets the running
+  app's signing requirement. A self-signed certificate gives every release the
+  same one, so neither an Apple account nor an updater library is needed; ad
+  hoc, each build is another app. The keychain is stricter: without an Apple
+  team it ties the saved key to the very build, so macOS asks again after each
+  update. The restart is the user's to choose, since it ends the visit. Only a
+  release build has a feed to check.
 - **Local only.** Main serves her page, its assets and `/api/*` on a scheme of
   its own, `app://okaeri`, so no port is open for another program or a web page
   to reach. The boundary is then the window, not the caller: it loads her page
@@ -547,5 +555,4 @@ Each is decided separately if a real need shows up.
 - Anything in the tray beyond finishing a close: notifications, remarks while
   the window is closed, a lifecycle state machine
 - Realtime voice, an inference server of its own
-- Notarization, auto-update, Windows and Linux builds, a mobile app, the
-  browser version
+- Notarization, Windows and Linux builds, a mobile app, the browser version

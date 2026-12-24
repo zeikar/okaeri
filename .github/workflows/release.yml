@@ -4,15 +4,38 @@ on:
   push:
     tags:
       - "v*"
-  workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  build:
+  release:
     runs-on: macos-latest
+    env:
+      SIGN_IDENTITY: ${{ secrets.OKAERI_SIGN_IDENTITY }}
     steps:
+      # Signed as another app, a release could never update the ones before it.
+      - name: Check signing secrets
+        env:
+          P12: ${{ secrets.OKAERI_SIGN_P12 }}
+          P12_PASSWORD: ${{ secrets.OKAERI_SIGN_P12_PASSWORD }}
+        run: |
+          for name in SIGN_IDENTITY P12 P12_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The OKAERI_SIGN_* secret for $name is not set."
+              exit 1
+            fi
+          done
+
+      - name: Read version from tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME is not vX.Y.Z or vX.Y.Z-prerelease."
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v7
 
       - uses: pnpm/action-setup@v6
@@ -24,31 +47,61 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm build:mac
+      - run: pnpm test
 
-      - uses: actions/upload-artifact@v7
-        with:
-          name: macos-packages
-          path: |
-            dist/*.dmg
-            dist/*.zip
-          if-no-files-found: error
+      - name: Import signing certificate
+        env:
+          P12: ${{ secrets.OKAERI_SIGN_P12 }}
+          P12_PASSWORD: ${{ secrets.OKAERI_SIGN_P12_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/signing.p12" -k "$KEYCHAIN" \
+            -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          # The runner is thrown away, so its own keychains aren't kept on it.
+          security list-keychains -d user -s "$KEYCHAIN"
 
-  release:
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          merge-multiple: true
-          path: dist
+      - name: Build
+        env:
+          OKAERI_SIGN_IDENTITY: ${{ secrets.OKAERI_SIGN_IDENTITY }}
+          # GitHub's latest leaves out prereleases, so one reaches nobody.
+          MAIN_VITE_UPDATE_FEED: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
+        run: pnpm build:mac "-c.extraMetadata.version=$VERSION"
 
-      - uses: softprops/action-gh-release@v3
-        with:
-          files: dist/*
-          # Without this the release page has a download and no word on what
-          # changed.
-          generate_release_notes: true
+      - name: Verify signature
+        run: |
+          APP=dist/mac-arm64/okaeri.app
+          codesign --verify --deep --strict "$APP"
+          codesign -dv --verbose=2 "$APP" 2>&1 | grep -xF "Authority=$SIGN_IDENTITY"
+
+      # The feed of Squirrel.Mac, which okaeri updates by; `sha256` is
+      # install.sh's.
+      - name: Write feed
+        run: |
+          ZIP="okaeri-$VERSION-arm64-mac.zip"
+          jq -n \
+            --arg version "$VERSION" \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$ZIP" \
+            --arg sha256 "$(shasum -a 256 "dist/$ZIP" | cut -d' ' -f1)" \
+            '{
+              currentRelease: $version,
+              sha256: $sha256,
+              releases: [{ version: $version, updateTo: { version: $version, name: $version, url: $url } }]
+            }' > dist/latest.json
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" \
+            dist/*.dmg dist/*.zip dist/latest.json \
+            --verify-tag --title "okaeri $VERSION" --generate-notes ${flags[@]+"${flags[@]}"}

@@ -17,6 +17,8 @@ export type Host = {
   settings?: SettingsStore;
   /** Starts her again, once the answer to the save that asked has gone out. */
   restart?: () => void;
+  /** A newer version, downloaded; installing it restarts her. */
+  update?: { version: string; install: () => void };
 };
 
 let current: Host = {

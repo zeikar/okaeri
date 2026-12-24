@@ -9,6 +9,7 @@ import { POST as settled } from "../app/api/chat/settled/route";
 import { POST as memory } from "../app/api/memory/route";
 import { POST as settings } from "../app/api/settings/route";
 import { POST as tts } from "../app/api/tts/route";
+import { GET as update, POST as installUpdate } from "../app/api/update/route";
 import { GET as vision } from "../app/api/vision/[file]/route";
 import { POST as visit } from "../app/api/visit/route";
 import { GET as weather } from "../app/api/weather/route";
@@ -24,6 +25,8 @@ const ROUTES = new Map<string, Handler>([
   ["POST /api/memory", memory],
   ["POST /api/settings", settings],
   ["POST /api/tts", tts],
+  ["GET /api/update", update],
+  ["POST /api/update", installUpdate],
   ["POST /api/visit", visit],
   ["GET /api/weather", weather],
 ]);

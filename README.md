@@ -47,27 +47,35 @@ where you are too, and she knows the weather.
 
 ## Run
 
-For Macs with Apple silicon. There is no release yet; when there is, its `.dmg`
-will be on the [releases page](https://github.com/zeikar/okaeri/releases).
-Until then, run her from source (see [Develop](#develop)).
+For Macs with Apple silicon. There is no release yet, so for now run her from
+source (see [Develop](#develop)); once there is one, this installs it.
 
-1. Open the `.dmg` and drag okaeri to Applications.
-2. If you have talked to her in the browser version,
-   [bring her memory over](#from-the-browser-version) now, before you open the
-   app.
-3. Open okaeri. Builds are ad-hoc signed (not notarized), so Gatekeeper blocks
-   the first launch. Allow it once in **System Settings → Privacy & Security →
-   Open Anyway**, or clear the quarantine flag:
+1. If you have talked to her in the browser version,
+   [bring her memory over](#from-the-browser-version) first, before the app is
+   ever opened.
+2. Install okaeri in Applications and open it:
 
    ```sh
-   xattr -dr com.apple.quarantine /Applications/okaeri.app
+   curl -fsSL https://raw.githubusercontent.com/zeikar/okaeri/main/install.sh | bash
    ```
 
-4. She asks for a model. Choose one in Settings and save; okaeri restarts and
+3. She asks for a model. Choose one in Settings and save; okaeri restarts and
    she comes in.
 
-After an update macOS may ask for your keychain again, or she may ask for your
-OpenAI key again: an ad-hoc signature is a new one with every build.
+To install by hand instead, take the `.dmg` from the
+[releases page](https://github.com/zeikar/okaeri/releases). The app is signed
+with a self-signed certificate and not notarized, so Gatekeeper blocks a copy
+a browser downloaded until its quarantine flag is cleared, once:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/okaeri.app
+```
+
+She asks GitHub for a newer version when she starts and every six hours, and
+downloads it. "Restart to update" then shows beside Settings. With an OpenAI
+key saved, macOS asks after each update whether okaeri may use your keychain:
+enter your login password and choose "Always Allow". Refused, she asks for the
+key again.
 
 Closing the window ends the conversation and leaves her in the menu bar, where
 she finishes remembering it. "Quit okaeri" there stops her at once, and what
@@ -147,9 +155,14 @@ Checks: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`,
 `pnpm build`. `pnpm test:e2e` builds the app and runs it with Playwright
 against a stub model.
 
-`pnpm build:mac` packages the app into `dist/`. To release, set `version` in
-`package.json`, which names the files, then push it with a matching `v*` tag:
-GitHub builds the app and publishes it.
+`pnpm build:mac` packages the app into `dist/`, signed ad hoc and without
+updates. To release, push a `v*` tag, which gives the version: GitHub builds,
+signs and publishes it, and installed apps update to it. A tag such as
+`v0.2.0-rc.1` makes a prerelease, which none updates to. The workflow signs
+with a self-signed code-signing certificate, from three repository secrets:
+`OKAERI_SIGN_P12` (base64), `OKAERI_SIGN_P12_PASSWORD` and
+`OKAERI_SIGN_IDENTITY` (its name). Keep the certificate: an app signed with
+one never updates to a release signed with another.
 
 `pnpm eval` plays the evaluation sets, 28 scenarios for each character, in
 the language she speaks: Stella's in English
@@ -167,8 +180,8 @@ The design, and why it is so, is in [docs/design.md](./docs/design.md).
 
 ## Status
 
-Early, and for one person on one Mac. There is no voice input yet, and the app
-doesn't update itself. Kaeri's model is a placeholder until she is designed.
+Early, and for one person on one Mac. There is no voice input yet. Kaeri's
+model is a placeholder until she is designed.
 
 ## License
 

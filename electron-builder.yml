@@ -24,15 +24,15 @@ extraResources:
       - vision_wasm_internal.js
       - vision_wasm_internal.wasm
 mac:
-  # Ad-hoc signed, for want of an Apple Developer certificate: "-" seals the
-  # whole bundle, which Apple silicon needs to run it (null would skip signing
-  # and leave a broken seal). The hardened runtime stays off, or library
-  # validation refuses the Electron Framework.
+  # Not notarized, for want of an Apple Developer certificate. "-" only gets
+  # electron-builder as far as calling build/sign.cjs, which picks the identity.
+  # The hardened runtime stays off, or library validation refuses the Electron
+  # Framework.
   identity: "-"
+  sign: build/sign.cjs
   hardenedRuntime: false
   gatekeeperAssess: false
   notarize: false
-  entitlementsInherit: build/entitlements.mac.plist
   # A mapping, not a list: electron-builder merges a list by index, which
   # leaves Electron's own camera text in place.
   extendInfo:
@@ -40,7 +40,7 @@ mac:
 dmg:
   artifactName: ${name}-${version}.${ext}
 npmRebuild: false
-# She doesn't update herself, and the release workflow does the publishing.
-# Left out, electron-builder looks for a GitHub remote to write update files
-# for, fails without one, and publishes by itself on a tag.
+# The release workflow publishes, and writes the feed she updates from
+# (src/main/updates.ts). Left out, electron-builder looks for a GitHub remote
+# to write update files of its own for, and fails without one.
 publish: null

@@ -7,6 +7,7 @@ import { MessageInput } from "./MessageInput";
 import type { Weather } from "../../server/weather";
 import { Scene, type Room } from "./Scene";
 import { SettingsSheet } from "./SettingsSheet";
+import { UpdateButton } from "./UpdateButton";
 
 /**
  * The page itself: her, in her room at this hour, her line under her, the
@@ -72,13 +73,16 @@ export function Companion({
             </time>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => setSettingsOpen(true)}
-          className="rounded-full border border-white/30 bg-white/10 px-4 py-1.5 text-[13px] text-white/90 backdrop-blur-md transition-colors hover:border-white/55 hover:bg-white/20 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-        >
-          Settings
-        </button>
+        <div className="flex items-center gap-2">
+          <UpdateButton />
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            className="rounded-full border border-white/30 bg-white/10 px-4 py-1.5 text-[13px] text-white/90 backdrop-blur-md transition-colors hover:border-white/55 hover:bg-white/20 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            Settings
+          </button>
+        </div>
       </header>
 
       {!companion.entered && (

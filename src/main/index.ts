@@ -10,6 +10,7 @@ import { host, setHost } from "../server/host";
 import { createSettingsStore, settingsEnv } from "../server/settings";
 import { handleScheme, registerScheme } from "./protocol";
 import { isCameraAlone, isOwnPage, PAGE_URL } from "./renderer-trust";
+import { watchForUpdates } from "./updates";
 
 // She greets aloud before anyone has clicked.
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
@@ -152,6 +153,7 @@ void app.whenReady().then(async () => {
   guardPermissions();
   addTray();
   openWindow();
+  watchForUpdates();
   app.on("activate", showWindow);
   app.on("second-instance", showWindow);
 });
