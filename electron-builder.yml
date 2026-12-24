@@ -1,0 +1,46 @@
+appId: dev.zeikar.okaeri
+productName: okaeri
+directories:
+  buildResources: build
+# Only what is named here is packed, so the dev database in .data/, .env* and
+# the sources never are. The npm packages are already bundled into out/.
+files:
+  - out/**
+  - resources/**
+  - package.json
+asarUnpack:
+  - resources/**
+# Read from `process.resourcesPath` at the paths they have in the repo
+# (src/server/host.ts).
+extraResources:
+  - from: characters
+    to: characters
+  - from: vision
+    to: vision
+  - from: node_modules/@mediapipe/tasks-vision/wasm
+    to: node_modules/@mediapipe/tasks-vision/wasm
+    # The two that src/app/api/vision/[file]/route.ts serves.
+    filter:
+      - vision_wasm_internal.js
+      - vision_wasm_internal.wasm
+mac:
+  # Ad-hoc signed, for want of an Apple Developer certificate: "-" seals the
+  # whole bundle, which Apple silicon needs to run it (null would skip signing
+  # and leave a broken seal). The hardened runtime stays off, or library
+  # validation refuses the Electron Framework.
+  identity: "-"
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  notarize: false
+  entitlementsInherit: build/entitlements.mac.plist
+  # A mapping, not a list: electron-builder merges a list by index, which
+  # leaves Electron's own camera text in place.
+  extendInfo:
+    NSCameraUsageDescription: With the camera on, her eyes follow you and she notices when you come back. The video never leaves okaeri.
+dmg:
+  artifactName: ${name}-${version}.${ext}
+npmRebuild: false
+# She doesn't update herself, and the release workflow does the publishing.
+# Left out, electron-builder looks for a GitHub remote to write update files
+# for, fails without one, and publishes by itself on a tag.
+publish: null
