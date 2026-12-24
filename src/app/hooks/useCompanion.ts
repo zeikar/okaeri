@@ -171,7 +171,7 @@ export function useCompanion({
         // Started first, because trying the local voice can take as long as
         // loading its model. Awaited below; a failure before that must not
         // also surface as an unhandled rejection.
-        // The page's `lang` is hers (layout.tsx).
+        // The page's `lang` is hers (layout.tsx, main.tsx).
         const ttsPlayerReady = loadTTSPlayer(
           ttsTrial.signal,
           document.documentElement.lang,

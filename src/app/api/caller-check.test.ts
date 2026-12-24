@@ -17,6 +17,11 @@ describe("refuseCaller", () => {
     },
   );
 
+  it("lets the app window's own page through", () => {
+    expect(refuseCaller(request({ origin: "app://okaeri" }))).toBeNull();
+    expect(refuseCaller(request({ origin: "app://other" }))?.status).toBe(403);
+  });
+
   it.each(["evil.example", "evil.example:3003", "127.0.0.1:3000"])(
     "refuses host %s with 403",
     (host) => {

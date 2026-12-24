@@ -35,6 +35,6 @@ export default defineConfig({
   // esbuild falls back to the classic transform and every rendered component
   // throws "React is not defined".
   esbuild: { jsx: "automatic" },
-  // postcss.config.mjs is for Next (Tailwind); tests load no CSS.
+  // postcss.config.mjs is for the page (Tailwind); tests load no CSS.
   css: { postcss: { plugins: [] } },
 });

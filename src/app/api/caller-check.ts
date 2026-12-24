@@ -4,9 +4,12 @@
 // cross-origin without a preflight, which no route here answers. The Host
 // check refuses a page that rebinds its own domain name to 127.0.0.1.
 const ALLOWED_HOSTS = new Set(["127.0.0.1:3003", "localhost:3003"]);
-const ALLOWED_ORIGINS = new Set(
-  [...ALLOWED_HOSTS].map((host) => `http://${host}`),
-);
+const ALLOWED_ORIGINS = new Set([
+  ...[...ALLOWED_HOSTS].map((host) => `http://${host}`),
+  // Her page in its own window. Its requests carry no Origin, except for an
+  // image a CSS mask loads (her room's tint).
+  "app://okaeri",
+]);
 
 /** The response to refuse a POST with, or null when the caller may proceed. */
 export function refuseCaller(request: Request): Response | null {
