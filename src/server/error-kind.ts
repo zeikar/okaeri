@@ -51,7 +51,11 @@ const UNREACHABLE_CODES = new Set([
 const REFUSALS = new Map([
   [401, "The model's server refused the key. Check it in Settings."],
   [403, "The model's server refused the key. Check it in Settings."],
-  [404, "The model's server doesn't know that model. Check it in Settings."],
+  // A base URL without its path answers this too.
+  [
+    404,
+    "The model's server doesn't know that model, or the base URL is wrong. Check both in Settings.",
+  ],
   [429, "The model's server has had too many requests, or no credit is left."],
 ]);
 

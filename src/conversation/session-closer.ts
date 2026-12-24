@@ -6,9 +6,9 @@
  * up from the chunks not yet in the ledger. The summary, the threads and the
  * step's completion are written together, after every chunk is ingested.
  * After `MAX_FAILURES` failures, counted in SQLite, the session is stuck: it
- * is retried only by hand, from the memory screen. A model that can't be
- * reached (no server, a wrong config) is not the session's failure and is
- * not counted.
+ * is retried only by hand, from the memory screen. A model that can't be used
+ * at all (no server, a wrong config, a refused key) is not the session's
+ * failure and is not counted.
  *
  * One session at a time, the earliest ended first, across all sessions: a
  * session's summary reads the threads the ones before it opened, and one
