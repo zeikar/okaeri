@@ -8,6 +8,7 @@ const app = vi.hoisted(() => ({
   conversations,
   speaking,
   visit: "tab-1" as string | null,
+  chats: new Map<string, AbortController>(),
 }));
 vi.mock("../../../../server/app", () => ({ getApp: () => app }));
 
@@ -31,6 +32,7 @@ function post(body: unknown, contentType = "application/json") {
 beforeEach(() => {
   vi.clearAllMocks();
   app.visit = "tab-1";
+  app.chats.clear();
 });
 
 describe("POST /api/chat/settled", () => {
@@ -39,6 +41,17 @@ describe("POST /api/chat/settled", () => {
     expect(conversations.settled).toHaveBeenCalledWith("user-1-1", true);
     // Whether her line was kept decides whether the thread she raised closes.
     expect(speaking.settled).toHaveBeenCalledWith("user-1-1", true);
+  });
+
+  it.each([
+    ["stops the model on an unheard one", false],
+    ["leaves it working on a heard one", true],
+  ])("%s", async (_label, heard) => {
+    const [mine, other] = [new AbortController(), new AbortController()];
+    app.chats.set("user-1-1", mine).set("user-1-2", other);
+    expect((await post({ inputId: "user-1-1", heard })).status).toBe(200);
+    expect(mine.signal.aborted).toBe(!heard);
+    expect(other.signal.aborted).toBe(false);
   });
 
   it.each([

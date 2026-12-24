@@ -16,6 +16,13 @@ function upstreamStatus(error: unknown): number | undefined {
   return typeof status === "number" ? status : undefined;
 }
 
+function notTheVisit(): Response {
+  return Response.json(
+    { error: "This page is not the visit" },
+    { status: 409 },
+  );
+}
+
 export async function POST(request: Request) {
   const refusal = refuseCaller(request);
   if (refusal) return refusal;
@@ -66,12 +73,7 @@ export async function POST(request: Request) {
   try {
     app = getApp();
     // Only the page whose visit it is talks to her (docs/design.md 3).
-    if (app.visit !== tab) {
-      return Response.json(
-        { error: "This page is not the visit" },
-        { status: 409 },
-      );
-    }
+    if (app.visit !== tab) return notTheVisit();
     conversations = app.conversations;
     // Written before the model is asked, so a line is kept even when her
     // reply fails or is cut (4.1).
@@ -93,30 +95,32 @@ export async function POST(request: Request) {
     }
   }
 
-  const prompt = await turnPrompt(
-    app,
-    messages,
-    input,
-    llm.config.contextTokens,
-  );
-
+  const call = new AbortController();
+  app.chats.set(input.id, call);
+  const signal = AbortSignal.any([call.signal, request.signal]);
   try {
+    const prompt = await turnPrompt(
+      app,
+      messages,
+      input,
+      llm.config.contextTokens,
+    );
     const llmProvider = createProvider(llm.config);
 
-    // The request's signal aborts when the browser does (a line the user cut
-    // off), so the model stops working on a reply nobody will hear.
+    // So the model stops working on a reply nobody will hear. Electron doesn't
+    // abort the request's signal when the page drops its fetch, so a line the
+    // user cut off is stopped by its turn's report (chat/settled), and the
+    // rest by the visit's end.
     const result = await llmProvider.generateResponseWithTools(prompt, tools, {
-      signal: request.signal,
+      signal,
     });
+    // The answer can be in already when the call is stopped.
+    signal.throwIfAborted();
 
     const message = boundReply(result.content);
-    // The visit ended while the model worked: the reply belongs to none now.
-    if (app.visit !== tab) {
-      return Response.json(
-        { error: "This page is not the visit" },
-        { status: 409 },
-      );
-    }
+    // Another page claimed her while the model worked: the reply belongs to
+    // none now.
+    if (app.visit !== tab) return notTheVisit();
     try {
       conversations.replyProduced(input, message);
     } catch (error) {
@@ -133,7 +137,8 @@ export async function POST(request: Request) {
       toolCalls: result.toolCalls?.slice(0, TOOL_CALLS_PER_ROUND),
     });
   } catch (error) {
-    if (request.signal.aborted) {
+    if (signal.aborted) {
+      if (app.visit !== tab) return notTheVisit();
       return Response.json({ error: "Request aborted" }, { status: 499 });
     }
     // The error, its message and its cause carry the provider's text, which
@@ -153,5 +158,7 @@ export async function POST(request: Request) {
       { error: "Failed to generate response" },
       { status: 500 },
     );
+  } finally {
+    app.chats.delete(input.id);
   }
 }

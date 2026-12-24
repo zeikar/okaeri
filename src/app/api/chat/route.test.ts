@@ -19,6 +19,8 @@ vi.mock("../../../server/app", () => ({ getApp: () => app.current }));
 import { Conversations } from "../../../conversation/conversations";
 import { InMemoryMemory } from "../../../memory/in-memory-memory";
 import { openDatabase } from "../../../db/sqlite";
+import type { App } from "../../../server/app";
+import { endVisit } from "../../../server/visit";
 import { POST } from "./route";
 
 const USER_INPUT = { id: "user-1-1", type: "user" };
@@ -70,6 +72,7 @@ beforeEach(() => {
       idleMs: 60_000,
     }),
     visit: "tab-1",
+    chats: new Map(),
     speaking: {
       cueAsked: vi.fn((): string | null => null),
       notRaised: vi.fn(),
@@ -525,5 +528,54 @@ describe("POST /api/chat: only the visit's page", () => {
     const response = await post(JSON_HEADERS);
     expect(response.status).toBe(409);
     expect(rows("SELECT * FROM pending_replies")).toEqual([]);
+  });
+});
+
+describe("POST /api/chat: a call stopped while the model works", () => {
+  const chats = () => (app.current as App).chats;
+
+  // The abort can also land once the provider already has its answer.
+  describe.each([
+    ["rejects", () => Promise.reject(new Error("aborted"))],
+    ["resolves", () => Promise.resolve({ content: "late" })],
+  ])("and the provider %s", (_label, answer) => {
+    function stopWith(stop: () => void) {
+      generate.mockImplementation(
+        (_messages, _tools, { signal }: { signal: AbortSignal }) => {
+          stop();
+          expect(signal.aborted).toBe(true);
+          return answer();
+        },
+      );
+    }
+
+    it.each([
+      [499, "her line is cut", () => chats().get(USER_INPUT.id)!.abort()],
+      [409, "the visit ends", () => endVisit(app.current as App)],
+    ])(
+      "answers %i when %s, keeping only the user's line",
+      async (status, _why, stop) => {
+        stopWith(stop);
+        const errorLog = vi
+          .spyOn(console, "error")
+          .mockImplementation(() => {});
+        expect((await post(JSON_HEADERS)).status).toBe(status);
+        expect(rows("SELECT role, text FROM turns")).toEqual([
+          { role: "user", text: "hi" },
+        ]);
+        expect(rows("SELECT * FROM pending_replies")).toEqual([]);
+        expect(errorLog).not.toHaveBeenCalled();
+        expect(chats().size).toBe(0);
+      },
+    );
+  });
+
+  it("forgets a call that answered, and one that failed", async () => {
+    await post(JSON_HEADERS);
+    expect(chats().size).toBe(0);
+    generate.mockRejectedValue(new Error("down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await post(JSON_HEADERS);
+    expect(chats().size).toBe(0);
   });
 });

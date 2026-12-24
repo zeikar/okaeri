@@ -42,6 +42,8 @@ export type App = {
   speaking: SpeakingFirst;
   /** The page that last claimed her, until its visit ends (visit.ts). */
   visit: string | null;
+  /** The model calls in flight for her lines, by their input's id. */
+  chats: Map<string, AbortController>;
   /** The weather where the user is, when `OKAERI_LOCATION` is set. */
   weather: WeatherSource | null;
 };
@@ -166,6 +168,7 @@ export function createApp({
     closer,
     speaking,
     visit: null,
+    chats: new Map(),
     weather,
   };
 }

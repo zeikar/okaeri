@@ -25,8 +25,8 @@ export function heardLine(result: BrainTurnResult): boolean | undefined {
 }
 
 /**
- * Reports a settled turn; a lost report only loses her line. Rejects with
- * `NotTheVisitError` like the rest: Charivo's client turns a refused chat
+ * Reports a settled turn; a lost report loses her line, and leaves the model
+ * to finish one that was cut. Rejects with `NotTheVisitError` like the rest: Charivo's client turns a refused chat
  * into a provider error without its status, so this is where the page learns
  * its visit is over.
  */

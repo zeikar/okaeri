@@ -20,6 +20,7 @@ const app = vi.hoisted(() => ({
   conversations,
   speaking: { ...speaking, settled: vi.fn() },
   visit: null as string | null,
+  chats: new Map<string, AbortController>(),
 }));
 vi.mock("../../../server/app", () => ({ getApp: () => app }));
 

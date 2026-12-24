@@ -6,13 +6,28 @@ import { endVisit, tabIdOf } from "./visit";
 describe("endVisit", () => {
   function make(visit: string | null) {
     const left = vi.fn();
-    return { app: { visit, conversations: { left } } as unknown as App, left };
+    const chats = new Map<string, AbortController>();
+    return {
+      app: { visit, chats, conversations: { left } } as unknown as App,
+      left,
+    };
   }
 
   it("clears the visit and closes its session, once", () => {
     const { app, left } = make("page-1");
     endVisit(app);
     expect(app.visit).toBeNull();
+    endVisit(app);
+    expect(left).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops the calls in flight, before it closes the session", () => {
+    const { app, left } = make("page-1");
+    const calls = [new AbortController(), new AbortController()];
+    calls.forEach((call, i) => app.chats.set(`user-${i}`, call));
+    left.mockImplementation(() => {
+      expect(calls.map((call) => call.signal.aborted)).toEqual([true, true]);
+    });
     endVisit(app);
     expect(left).toHaveBeenCalledTimes(1);
   });

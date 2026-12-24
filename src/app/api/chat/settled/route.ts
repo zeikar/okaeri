@@ -9,6 +9,7 @@ const MAX_INPUT_ID_CHARS = 128;
  * The browser reports how a turn settled: `heard` when her line played (in
  * full, or cut after playback began) or its speech failed after her caption
  * showed it (docs/design.md 4.1). The reply text is the one /api/chat kept.
+ * An unheard one also stops the model, if it is still working on that line.
  */
 export async function POST(request: Request) {
   const refusal = refuseCaller(request);
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { visit, conversations, speaking } = getApp();
+    const { visit, chats, conversations, speaking } = getApp();
     // A page whose visit is over writes nothing into the session of the one
     // that came after.
     if (visit !== tab) {
@@ -46,6 +47,7 @@ export async function POST(request: Request) {
         { status: 409 },
       );
     }
+    if (!heard) chats.get(inputId)?.abort();
     speaking.settled(inputId, conversations.settled(inputId, heard));
   } catch (error) {
     console.error(`Failed to write her line: ${errorKind(error)}`);

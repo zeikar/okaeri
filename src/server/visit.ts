@@ -16,10 +16,14 @@ export function tabIdOf(value: unknown): string | null {
   return typeof value === "string" && TAB_ID.test(value) ? value : null;
 }
 
-/** The one place a visit ends: closes its session, if there is a visit. */
+/**
+ * The one place a visit ends, if there is one: stops the model on the lines
+ * nobody will hear now and closes the session.
+ */
 export function endVisit(app: App): void {
   if (app.visit === null) return;
   // First, so a close that throws still leaves no page served.
   app.visit = null;
+  for (const call of app.chats.values()) call.abort();
   app.conversations.left();
 }
