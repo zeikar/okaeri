@@ -240,7 +240,7 @@ describe("POST /api/chat: errors", () => {
     const text = await response.text();
 
     expect(response.status).toBe(500);
-    expect(JSON.parse(text)).toEqual({ error: "Failed to generate response" });
+    expect(JSON.parse(text).error).toContain("refused the key");
     expect(text).not.toContain(fakeKey);
     expect(errorLog).toHaveBeenCalledTimes(1);
     expect(String(errorLog.mock.calls[0][0])).toContain("401");
@@ -254,6 +254,12 @@ describe("POST /api/chat: errors", () => {
 });
 
 describe("POST /api/chat: error kinds", () => {
+  /** The provider's error when its server answered with a status. */
+  function answered(status: number): Error {
+    const cause = Object.assign(new Error("no"), { status });
+    return new Error("OpenAI request failed", { cause });
+  }
+
   /** The chain the SDK really produces when nothing listens on the port. */
   function refusedConnection(): Error {
     const errno = Object.assign(new Error("connect ECONNREFUSED"), {
@@ -290,6 +296,19 @@ describe("POST /api/chat: error kinds", () => {
 
     expect((await post(JSON_HEADERS)).status).toBe(500);
     expect(errorLog).toHaveBeenCalledWith(expected);
+  });
+
+  it.each([
+    ["an unknown model", answered(404), "doesn't know that model"],
+    ["no credit left", answered(429), "no credit"],
+    ["a server that isn't running", refusedConnection(), "can't be reached"],
+    ["anything else", answered(500), "Failed to generate response"],
+  ])("tells the user of %s", async (_label, error, expected) => {
+    generate.mockRejectedValue(error);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const body = await (await post(JSON_HEADERS)).json();
+    expect(body.error).toContain(expected);
   });
 });
 

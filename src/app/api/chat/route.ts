@@ -4,17 +4,14 @@ import { TOOL_CALLS_PER_ROUND } from "../chat-limits";
 import { readLLMConfig } from "../llm-config";
 import { boundReply } from "../reply-budget";
 import { getApp } from "../../../server/app";
-import { errorKind } from "../../../server/error-kind";
+import {
+  errorKind,
+  modelProblem,
+  upstreamStatus,
+} from "../../../server/error-kind";
 import { createProvider } from "../../../server/llm";
 import { turnPrompt } from "../../../server/turn-prompt";
 import { tabIdOf } from "../../../server/visit";
-
-/** The upstream HTTP status, if the error's cause carries one. */
-function upstreamStatus(error: unknown): number | undefined {
-  const cause = (error as { cause?: unknown } | null)?.cause;
-  const status = (cause as { status?: unknown } | null)?.status;
-  return typeof status === "number" ? status : undefined;
-}
 
 function notTheVisit(): Response {
   return Response.json(
@@ -155,7 +152,7 @@ export async function POST(request: Request) {
     );
 
     return Response.json(
-      { error: "Failed to generate response" },
+      { error: modelProblem(error) ?? "Failed to generate response" },
       { status: 500 },
     );
   } finally {

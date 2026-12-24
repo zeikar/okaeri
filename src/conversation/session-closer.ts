@@ -19,7 +19,7 @@ import type { DatabaseSync } from "node:sqlite";
 
 import { transaction } from "../db/sqlite";
 import type { Memory, MemoryScope, Turn } from "../memory/types";
-import { errorKind, isUnreachable } from "../server/error-kind";
+import { errorKind, modelProblem } from "../server/error-kind";
 import {
   summarizeSession,
   type OpenThread,
@@ -234,7 +234,7 @@ export class SessionCloser {
       this.finish(sessionId, turns, result);
     } catch (error) {
       if (signal.aborted) return;
-      if (isUnreachable(error)) {
+      if (modelProblem(error)) {
         console.error(
           `Closing a session waits for the model: ${errorKind(error)}`,
         );

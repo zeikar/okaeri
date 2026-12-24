@@ -15,13 +15,28 @@ function errorName(error: unknown): string | undefined {
 
 /** The first errno-style code (ECONNREFUSED) in an error's causes. */
 function systemErrorCode(error: unknown): string | undefined {
-  let current: unknown = error;
-  for (let depth = 0; depth < 6 && current instanceof Error; depth++) {
-    const code = (current as { code?: unknown }).code;
+  for (const { code } of withCauses(error)) {
     if (typeof code === "string" && /^E[A-Z]{2,30}$/.test(code)) return code;
-    current = current.cause;
   }
   return undefined;
+}
+
+/** The HTTP status the model's server answered with, if it did. */
+export function upstreamStatus(error: unknown): number | undefined {
+  for (const { status } of withCauses(error)) {
+    if (typeof status === "number") return status;
+  }
+  return undefined;
+}
+
+function* withCauses(
+  error: unknown,
+): Generator<Error & { code?: unknown; status?: unknown }> {
+  let current = error;
+  for (let depth = 0; depth < 6 && current instanceof Error; depth++) {
+    yield current;
+    current = current.cause;
+  }
 }
 
 /** System errors that mean the model's server isn't there, not that it failed. */
@@ -32,12 +47,26 @@ const UNREACHABLE_CODES = new Set([
   "ENETUNREACH",
 ]);
 
+/** Answers that are about the key, the model's name or the account. */
+const REFUSALS = new Map([
+  [401, "The model's server refused the key. Check it in Settings."],
+  [403, "The model's server refused the key. Check it in Settings."],
+  [404, "The model's server doesn't know that model. Check it in Settings."],
+  [429, "The model's server has had too many requests, or no credit is left."],
+]);
+
 /**
- * The model could not be reached: a wrong config, or its server is down. A
- * close that meets it hasn't failed on its own content.
+ * What to tell the user when the model can't be used at all: a wrong setting,
+ * no credit, or its server is down. Undefined for an error of the request's
+ * own. A close that meets the first kind hasn't failed on its own content.
  */
-export function isUnreachable(error: unknown): boolean {
-  if (error instanceof Error && error.name === "LLMConfigError") return true;
+export function modelProblem(error: unknown): string | undefined {
+  if (error instanceof Error && error.name === "LLMConfigError") {
+    return "The model isn't set up. Check it in Settings.";
+  }
   const code = systemErrorCode(error);
-  return code !== undefined && UNREACHABLE_CODES.has(code);
+  if (code !== undefined && UNREACHABLE_CODES.has(code)) {
+    return "The model's server can't be reached. Is it running?";
+  }
+  return REFUSALS.get(upstreamStatus(error) ?? 0);
 }

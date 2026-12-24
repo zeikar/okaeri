@@ -226,12 +226,13 @@ date expires three days after it, one without after two weeks. A failed
 summary call writes nothing. Step 2 runs for one session at a time, the
 earliest ended first, so a session sees the threads the ones before it
 opened. A failed step 2 is retried at the next entry and, while her window is
-open, on the next silence tick; after three failures, counted in SQLite (a
-model that can't be reached, because its settings are missing or its server is
-down, doesn't count), the session is marked stuck and the memory screen shows
-it with a retry button. Deleting a session's conversation stops its step 2: it
-is no longer retried, a run in progress is aborted and its unfinished results
-are discarded. Memory items it already wrote stay, as in 4.5.
+open, on the next silence tick; after three failures, counted in SQLite, the
+session is marked stuck and the memory screen shows it with a retry button. A
+model that can't be used at all doesn't count: its settings are missing, its
+server is down, or it refuses the key, the model's name or the account.
+Deleting a session's conversation stops its step 2: it is no longer retried, a
+run in progress is aborted and its unfinished results are discarded. Memory
+items it already wrote stay, as in 4.5.
 
 Once a session's step 2 completes, the chat route stops sending its lines
 from the history the page keeps; the prompt has its summary instead.

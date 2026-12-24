@@ -338,11 +338,14 @@ describe("SessionCloser: one at a time", () => {
     expect(llm.generateResponse).toHaveBeenCalledTimes(1);
   });
 
-  it("doesn't count a model it can't reach, and waits for it", async () => {
+  it.each([
+    ["can't reach", { code: "ECONNREFUSED" }],
+    ["has a refused key for", { status: 401 }],
+  ])("doesn't count a model it %s, and waits for it", async (_, fields) => {
     addSession("s1");
     replies.push(
-      Object.assign(new Error("fetch failed"), {
-        cause: Object.assign(new Error("connect"), { code: "ECONNREFUSED" }),
+      Object.assign(new Error("request failed"), {
+        cause: Object.assign(new Error("no"), fields),
       }),
     );
     await make().close("s1");
