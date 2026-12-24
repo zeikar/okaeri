@@ -2,30 +2,27 @@ import { describe, expect, it } from "vitest";
 import { refuseCaller } from "./caller-check";
 
 function request(headers: Record<string, string>) {
-  return new Request("http://127.0.0.1:3003/api/chat", {
+  return new Request("app://okaeri/api/chat", {
     method: "POST",
-    headers: { "content-type": "application/json", ...headers },
-    body: "{}",
+    headers,
+    // Bytes, so that no content type is filled in for it.
+    body: new TextEncoder().encode("{}"),
   });
 }
 
 describe("refuseCaller", () => {
-  it.each(["127.0.0.1:3003", "localhost:3003"])(
-    "lets a request for host %s through",
-    (host) => {
-      expect(refuseCaller(request({ host }))).toBeNull();
+  it.each(["application/json", "Application/JSON; charset=utf-8"])(
+    "lets %s through",
+    (type) => {
+      expect(refuseCaller(request({ "content-type": type }))).toBeNull();
     },
   );
 
-  it("lets the app window's own page through", () => {
-    expect(refuseCaller(request({ origin: "app://okaeri" }))).toBeNull();
-    expect(refuseCaller(request({ origin: "app://other" }))?.status).toBe(403);
+  it.each<Record<string, string>>([
+    {},
+    { "content-type": "text/plain" },
+    { "content-type": "application/jsonp" },
+  ])("refuses %j with 415", (headers) => {
+    expect(refuseCaller(request(headers))?.status).toBe(415);
   });
-
-  it.each(["evil.example", "evil.example:3003", "127.0.0.1:3000"])(
-    "refuses host %s with 403",
-    (host) => {
-      expect(refuseCaller(request({ host }))?.status).toBe(403);
-    },
-  );
 });

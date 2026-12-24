@@ -2,12 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { GET } from "./route";
 
-const get = (file: string, host = "127.0.0.1:3003") =>
-  GET(
-    new Request(`http://127.0.0.1:3003/api/vision/${file}`, {
-      headers: { host },
-    }),
-  );
+const get = (file: string) =>
+  GET(new Request(`http://127.0.0.1:3003/api/vision/${file}`));
 
 describe("GET /api/vision/[file]", () => {
   it.each([
@@ -27,10 +23,4 @@ describe("GET /api/vision/[file]", () => {
       expect((await get(file)).status).toBe(404);
     },
   );
-
-  it("refuses a page on another host", async () => {
-    expect((await get("vision_wasm_internal.js", "evil.example")).status).toBe(
-      403,
-    );
-  });
 });

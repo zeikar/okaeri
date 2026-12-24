@@ -124,13 +124,4 @@ describe("POST /api/visit", () => {
       expect(conversations.left).not.toHaveBeenCalled();
     },
   );
-
-  it("refuses another origin", async () => {
-    const response = await post(
-      { event: "leave" },
-      { origin: "https://evil.example" },
-    );
-    expect(response.status).toBe(403);
-    expect(conversations.left).not.toHaveBeenCalled();
-  });
 });

@@ -2,8 +2,9 @@
  * Bounds for the chat route, an unauthenticated proxy onto `OPENAI_API_KEY`
  * or a local model server (`llm-config.ts`), so the defence is shape: the
  * model comes from the server's config, never the request, and what one
- * request can carry is bounded. The app is local-only (loopback), and deliberately has no rate
- * limiting or request counting.
+ * request can carry is bounded. Only her own window reaches it, on
+ * app://okaeri, and there is deliberately no rate limiting or request
+ * counting.
  */
 
 /**

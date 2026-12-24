@@ -1,18 +1,14 @@
 import { readFile, stat } from "node:fs/promises";
 
-import { refuseForeignPage } from "./caller-check";
-
 /**
- * A file from this machine (her model and room, the camera's face detector),
- * to her own page only. `what` names it in the log and the error.
+ * A file from this machine (her model and room, the camera's face detector).
+ * `what` names it in the log and the error.
  */
 export async function serveFile(
   request: Request,
   file: { path: string; type: string } | undefined,
   what: string,
 ): Promise<Response> {
-  const refusal = refuseForeignPage(request);
-  if (refusal) return refusal;
   if (!file) {
     return Response.json({ error: `No ${what} here` }, { status: 404 });
   }
@@ -28,9 +24,6 @@ export async function serveFile(
       // and as the mask its tint is cut to; the detector is 15 MB).
       "Cache-Control": "no-cache",
       ETag: etag,
-      // An image or script request carries no Origin, so the caller check
-      // can't stop another site's page from loading it; this does.
-      "Cross-Origin-Resource-Policy": "same-origin",
       "X-Content-Type-Options": "nosniff",
     };
     if (request.headers.get("if-none-match") === etag) {

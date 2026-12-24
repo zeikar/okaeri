@@ -91,14 +91,9 @@ describe("POST /api/tts", () => {
     expect(upstream).not.toHaveBeenCalled();
   });
 
-  it.each([
-    [
-      403,
-      { "content-type": "application/json", origin: "https://evil.example" },
-    ],
-    [415, { "content-type": "text/plain" }],
-  ])("refuses a caller with %i", async (status, headers) => {
-    expect((await post({ text: "Hi" }, headers)).status).toBe(status);
+  it("refuses a caller with 415", async () => {
+    const headers = { "content-type": "text/plain" };
+    expect((await post({ text: "Hi" }, headers)).status).toBe(415);
     expect(upstream).not.toHaveBeenCalled();
   });
 

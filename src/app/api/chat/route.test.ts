@@ -109,23 +109,9 @@ describe("POST /api/chat: caller checks", () => {
     },
   );
 
-  it.each(["https://evil.example", "http://127.0.0.1:3000", "null"])(
-    "rejects origin %s with 403",
-    async (origin) => {
-      const response = await post({ ...JSON_HEADERS, origin });
-      expect(response.status).toBe(403);
-      expect(generate).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each<Record<string, string>>([
-    {},
-    { origin: "http://127.0.0.1:3003" },
-    { origin: "http://localhost:3003" },
-  ])("accepts JSON from %j", async (extra) => {
+  it("accepts JSON with a charset", async () => {
     const response = await post({
       "content-type": "application/json; charset=utf-8",
-      ...extra,
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ message: "Hello!" });

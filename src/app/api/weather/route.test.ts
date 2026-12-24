@@ -11,9 +11,6 @@ vi.mock("../../../server/app", async (importOriginal) => ({
 
 const { GET } = await import("./route");
 
-const get = (host = "127.0.0.1:3003") =>
-  GET(new Request("http://127.0.0.1:3003/api/weather", { headers: { host } }));
-
 afterEach(() => {
   holder.app?.db.close();
   holder.app = undefined;
@@ -22,7 +19,7 @@ afterEach(() => {
 describe("GET /api/weather", () => {
   it("is null without a location", async () => {
     holder.app = createApp({ databasePath: ":memory:" });
-    expect(await (await get()).json()).toEqual({ weather: null });
+    expect(await (await GET()).json()).toEqual({ weather: null });
   });
 
   it("answers with the reading when there is one", async () => {
@@ -42,7 +39,7 @@ describe("GET /api/weather", () => {
           ),
       }),
     });
-    expect(await (await get()).json()).toEqual({
+    expect(await (await GET()).json()).toEqual({
       weather: {
         sky: "clear",
         temperatureC: 20,
@@ -50,10 +47,5 @@ describe("GET /api/weather", () => {
         sunset: 64_800_000,
       },
     });
-  });
-
-  it("refuses a page on another host", async () => {
-    holder.app = createApp({ databasePath: ":memory:" });
-    expect((await get("evil.example:3003")).status).toBe(403);
   });
 });

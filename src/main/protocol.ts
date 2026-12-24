@@ -10,10 +10,7 @@ import { net, protocol } from "electron";
 import { errorKind } from "../server/error-kind";
 import { handleApi } from "../server/routes";
 import { pageFile } from "./page-file";
-
-const SCHEME = "app";
-const HOST = "okaeri";
-export const PAGE_URL = `${SCHEME}://${HOST}/`;
+import { HOST, SCHEME } from "./renderer-trust";
 
 /** The built page, beside the built main process. */
 const PAGE_DIR = join(__dirname, "../renderer");

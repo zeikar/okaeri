@@ -14,11 +14,11 @@ import { POST } from "./route";
 
 const NOW = new Date(2026, 11, 18, 20, 0).getTime();
 
-function post(body: unknown, headers: Record<string, string> = {}) {
+function post(body: unknown) {
   return POST(
     new Request("http://127.0.0.1:3003/api/memory", {
       method: "POST",
-      headers: { "content-type": "application/json", ...headers },
+      headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     }),
   );
@@ -88,11 +88,5 @@ describe("POST /api/memory", () => {
     { op: "speak-first", on: "no" },
   ])("refuses %j", async (body) => {
     expect((await post(body)).status).toBe(400);
-  });
-
-  it("refuses a page from another origin", async () => {
-    expect(
-      (await post({ op: "read" }, { origin: "http://evil.example" })).status,
-    ).toBe(403);
   });
 });
