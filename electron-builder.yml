@@ -23,6 +23,9 @@ extraResources:
     filter:
       - vision_wasm_internal.js
       - vision_wasm_internal.wasm
+  # The font's license asks to go with each copy of it.
+  - from: node_modules/@fontsource/hahmlet/LICENSE
+    to: licenses/hahmlet.txt
 mac:
   # Not notarized, for want of an Apple Developer certificate. "-" only gets
   # electron-builder as far as calling build/sign.cjs, which picks the identity.
