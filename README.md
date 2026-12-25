@@ -201,3 +201,5 @@ model is a placeholder until she is designed.
 MIT. The characters' models are under Iki's MIT license; see
 [characters/README.md](./characters/README.md). The camera's face detector
 is Google's MediaPipe, under Apache 2.0; see [vision/README.md](./vision/README.md).
+The Korean font of her lines is [Hahmlet](https://github.com/hyper-type/hahmlet),
+under the SIL Open Font License 1.1.

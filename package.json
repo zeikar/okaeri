@@ -27,6 +27,7 @@
     "@charivo/render-iki": "^0.5.0",
     "@charivo/server": "^0.13.3",
     "@charivo/tts": "^0.13.0",
+    "@fontsource/hahmlet": "^5.3.1",
     "@mediapipe/tasks-vision": "1.4.0",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4",

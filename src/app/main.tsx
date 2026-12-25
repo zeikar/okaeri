@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { Companion } from "./components/Companion";
 import type { Room } from "./components/Scene";
 import { readSettings } from "./lib/settings-api";
+import "@fontsource/hahmlet/400.css";
 import "./globals.css";
 
 const root = createRoot(document.getElementById("root")!);

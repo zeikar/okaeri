@@ -127,7 +127,7 @@ export function Companion({
         {companion.entered && (
           <p
             aria-live="polite"
-            className="min-h-[1.45em] max-w-2xl text-center font-serif text-[21px] leading-[1.45] text-balance [text-shadow:0_1px_16px_rgb(29_24_56/0.7)] sm:text-[25px]"
+            className="min-h-[1.45em] max-w-2xl text-center font-serif text-[21px] leading-[1.45] text-balance break-words break-keep [text-shadow:0_1px_16px_rgb(29_24_56/0.7)] sm:text-[25px]"
           >
             {companion.status === "thinking" ? "…" : companion.caption}
           </p>
