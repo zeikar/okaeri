@@ -13,7 +13,7 @@ import {
 
 const FORECAST = {
   current: { temperature_2m: -1.4, weather_code: 61 },
-  // Unix seconds: 2026-12-19 07:41 and 17:16 in Seoul.
+  // Unix seconds: 2026-12-19 07:41 and 17:16 at UTC+9.
   daily: { sunrise: [1797633660], sunset: [1797668160] },
 };
 
@@ -21,9 +21,9 @@ describe("readLocation", () => {
   it("reads latitude,longitude, and nothing when unset", () => {
     expect(readLocation({})).toBeNull();
     expect(readLocation({ OKAERI_LOCATION: " " })).toBeNull();
-    expect(readLocation({ OKAERI_LOCATION: "37.57, 126.98" })).toEqual({
-      latitude: 37.57,
-      longitude: 126.98,
+    expect(readLocation({ OKAERI_LOCATION: "38.72, -9.14" })).toEqual({
+      latitude: 38.72,
+      longitude: -9.14,
     });
   });
 
@@ -74,13 +74,13 @@ describe("parseForecast", () => {
 describe("weatherLine", () => {
   it("tells her the weather, rounded", () => {
     expect(weatherLine(parseForecast(FORECAST))).toMatch(
-      /^The weather where they are: raining, -1°C\./,
+      /^The current weather where they are: raining, -1°C\./,
     );
   });
 });
 
 describe("WeatherSource", () => {
-  const location = { latitude: 37.57, longitude: 126.98 };
+  const location = { latitude: 38.72, longitude: -9.14 };
   const ok = () =>
     Promise.resolve(new Response(JSON.stringify(FORECAST), { status: 200 }));
 
@@ -92,9 +92,7 @@ describe("WeatherSource", () => {
     now = WEATHER_TTL_MS - 1;
     await source.current();
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch.mock.calls[0]![0]).toContain(
-      "latitude=37.57&longitude=126.98",
-    );
+    expect(fetch.mock.calls[0]![0]).toContain("latitude=38.72&longitude=-9.14");
   });
 
   it("answers with the old reading while a due one is fetched", async () => {
@@ -134,13 +132,11 @@ describe("WeatherSource", () => {
   it("rounds where they are to about a kilometre", async () => {
     const fetch = vi.fn((_url: string, _init: { signal: AbortSignal }) => ok());
     await new WeatherSource({
-      location: { latitude: 37.566535, longitude: 126.977969 },
+      location: { latitude: 38.722252, longitude: -9.139337 },
       now: () => 0,
       fetch,
     }).current();
-    expect(fetch.mock.calls[0]![0]).toContain(
-      "latitude=37.57&longitude=126.98",
-    );
+    expect(fetch.mock.calls[0]![0]).toContain("latitude=38.72&longitude=-9.14");
   });
 
   it("waits only for the first ask, and asks again a minute after a failure", async () => {

@@ -612,7 +612,7 @@ function SettingsForm({
             aria-describedby="location-hint"
             value={location}
             onChange={(event) => setLocation(event.target.value)}
-            placeholder="37.57,126.98"
+            placeholder="38.72,-9.14"
             className={`w-full ${INPUT}`}
           />
         </Field>

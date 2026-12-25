@@ -148,7 +148,7 @@ function check(draft: Record<string, unknown>, stored: Settings) {
     readLocation({ OKAERI_LOCATION: location });
   } catch {
     throw new SettingsError(
-      "The location is a latitude and a longitude in degrees, such as 37.57,126.98.",
+      "The location is a latitude and a longitude in degrees, such as 38.72,-9.14.",
     );
   }
   return { llm: checkLLM(draft.llm, stored.llm), character, location };

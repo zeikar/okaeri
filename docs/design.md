@@ -495,8 +495,8 @@ A character without a room stands against the sky. With a location in Settings,
 the server reads the weather there from Open-Meteo, at most every 15 minutes
 while she is open, the location rounded to about a kilometre: dawn and dusk
 move to the sun's real hours, clouds grey the sky and dim the room, rain, snow
-and fog are drawn past the window, and her situation says the weather, to
-mention only when it fits. Unset, nothing leaves the machine and the sky is
+and fog are drawn past the window, and her situation says the current weather,
+to mention only when it fits. Unset, nothing leaves the machine and the sky is
 clear.
 
 ### 4.8 The evaluation sets

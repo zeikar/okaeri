@@ -52,7 +52,7 @@ describe("buildContext", () => {
       BUDGETS,
     );
     expect(built.situation).toContain(
-      "The weather where they are: snowing, -2°C.",
+      "The current weather where they are: snowing, -2°C.",
     );
     expect(built.text).not.toContain("weather");
   });

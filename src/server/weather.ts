@@ -61,7 +61,7 @@ export function readLocation(
     Math.abs(longitude!) > 180
   ) {
     throw new Error(
-      `OKAERI_LOCATION must be "latitude,longitude" in degrees, such as "37.57,126.98", not "${raw}"`,
+      `OKAERI_LOCATION must be "latitude,longitude" in degrees, such as "38.72,-9.14", not "${raw}"`,
     );
   }
   return { latitude: latitude!, longitude: longitude! };
@@ -120,7 +120,7 @@ const SKY_WORDS: Record<Sky, string> = {
 
 /** The line her situation gets. */
 export function weatherLine(weather: Weather): string {
-  return `The weather where they are: ${SKY_WORDS[weather.sky]}, ${Math.round(weather.temperatureC)}°C. Mention it only when it fits, not as small talk.`;
+  return `The current weather where they are: ${SKY_WORDS[weather.sky]}, ${Math.round(weather.temperatureC)}°C. Mention it only when it fits, not as small talk.`;
 }
 
 type Fetch = (url: string, init: { signal: AbortSignal }) => Promise<Response>;
