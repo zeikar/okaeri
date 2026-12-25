@@ -22,6 +22,7 @@ import { host } from "./host";
 import { speakFirstLockedOff, storedSpeakFirst } from "./memory-screen";
 import { closingLLM } from "./llm";
 import { endVisit } from "./visit";
+import { wordingFor, type Wording } from "../conversation/wording";
 import { readLocation, WeatherSource } from "./weather";
 
 /** N in docs/design.md 4.1: a session ends this long after its last user line. */
@@ -34,6 +35,8 @@ export const ENTRY_CLOSE_WAIT_MS = 10_000;
 export type App = {
   db: DatabaseSync;
   scope: MemoryScope;
+  /** What the app tells her, in the language she speaks. */
+  wording: Wording;
   /** The one clock: tests drive time through it (docs/design.md 3). */
   now: () => number;
   memory: Memory;
@@ -110,7 +113,9 @@ export function createApp({
   weather = null,
 }: AppOptions = {}): App {
   // Each character remembers on its own: its folder's name is the scope.
-  const scope = { userId: "local", characterId: getCharacter().character.id };
+  const { character, language } = getCharacter();
+  const scope = { userId: "local", characterId: character.id };
+  const wording = wordingFor(language);
   const db = openDatabase(databasePath);
   // A config that is wrong now fails each close call, which waits for it to
   // be fixed; until then the budgets assume a small local model. They are
@@ -154,6 +159,7 @@ export function createApp({
     timers,
     conversations,
     closer,
+    cues: wording.cues,
     speakFirst:
       speakFirst ??
       (() => !speakFirstLockedOff() && storedSpeakFirst(db, scope)),
@@ -162,6 +168,7 @@ export function createApp({
   return {
     db,
     scope,
+    wording,
     now,
     memory,
     conversations,

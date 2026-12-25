@@ -49,6 +49,7 @@ export async function turnPrompt(
         db: app.db,
         scope: app.scope,
         memory: app.memory,
+        wording: app.wording,
         now: app.now(),
         raiseThreadId,
         weather: await app.weather?.current(),

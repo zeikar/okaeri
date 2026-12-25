@@ -28,6 +28,7 @@ import {
   type EntryView,
   type PolicyThread,
 } from "./speak-policy";
+import type { Cues } from "./wording";
 
 export type SpeakingFirstOptions = {
   db: DatabaseSync;
@@ -36,6 +37,8 @@ export type SpeakingFirstOptions = {
   timers: Timers;
   conversations: Conversations;
   closer: SessionCloser;
+  /** In the language she speaks. */
+  cues: Cues;
   /** Read on every entry, so turning it off applies at once. */
   speakFirst: () => boolean;
   /** How long a running close may hold her greeting. */
@@ -105,11 +108,14 @@ export class SpeakingFirst {
     const { conversations, closer } = this.options;
     conversations.closeIfIdle();
     const lastLineAt = conversations.lastLineAt();
-    const decision = decideBack({
-      ...this.entryView(lastLineAt),
-      unanswered: this.unanswered,
-      closing: closer.busy,
-    });
+    const decision = decideBack(
+      {
+        ...this.entryView(lastLineAt),
+        unanswered: this.unanswered,
+        closing: closer.busy,
+      },
+      this.options.cues,
+    );
     if (decision.kind === "greet") return this.greet(lastLineAt, stillVisiting);
     if (decision.kind === "quiet") return null;
     this.given = { text: decision.cue, threadId: null, greeting: false };
@@ -122,9 +128,9 @@ export class SpeakingFirst {
    * entry, or failed, are retried: the model is free.
    */
   silence(): string | null {
-    const { conversations, closer, now, speakFirst } = this.options;
+    const { conversations, closer, cues, now, speakFirst } = this.options;
     conversations.closeIfIdle();
-    const decision = decideSilence({
+    const view = {
       now: now(),
       speakFirst: speakFirst(),
       lastActivityAt: Math.max(
@@ -134,7 +140,8 @@ export class SpeakingFirst {
       ),
       unanswered: this.unanswered,
       closing: closer.busy,
-    });
+    };
+    const decision = decideSilence(view, cues);
     if (decision.kind === "quiet") {
       void closer.retryPending();
       return null;
@@ -227,7 +234,7 @@ export class SpeakingFirst {
   }
 
   private decide(lastLineAt: number | null): EntryDecision {
-    return decideEntry(this.entryView(lastLineAt));
+    return decideEntry(this.entryView(lastLineAt), this.options.cues);
   }
 
   private entryView(lastLineAt: number | null): EntryView {

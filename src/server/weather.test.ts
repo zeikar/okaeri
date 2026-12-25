@@ -7,7 +7,6 @@ import {
   WEATHER_RETRY_MS,
   WEATHER_STALE_MS,
   WEATHER_TTL_MS,
-  weatherLine,
   WeatherSource,
 } from "./weather";
 
@@ -68,14 +67,6 @@ describe("parseForecast", () => {
       "storm",
       "storm",
     ]);
-  });
-});
-
-describe("weatherLine", () => {
-  it("tells her the weather, rounded", () => {
-    expect(weatherLine(parseForecast(FORECAST))).toMatch(
-      /^The current weather where they are: raining, -1°C\./,
-    );
   });
 });
 

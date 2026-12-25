@@ -1,18 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  BACK_CUE,
-  FIRST_MEETING_CUE,
-  LONG_AWAY,
-  RETURN_CUE,
-  RETURN_WITH_THREAD_CUE,
-  SILENCE_CUE,
-  VERY_LONG_AWAY,
-} from "./cues";
-import {
-  decideBack,
-  decideEntry,
-  decideSilence,
+  decideBack as decideBackIn,
+  decideEntry as decideEntryIn,
+  decideSilence as decideSilenceIn,
   FRESH_THREAD_MS,
   JUST_HERE_MS,
   LONG_AWAY_MS,
@@ -24,6 +15,12 @@ import {
   type EntryView,
   type SilenceView,
 } from "./speak-policy";
+import { EN } from "./wording";
+
+const { cues } = EN;
+const decideEntry = (view: EntryView) => decideEntryIn(view, cues);
+const decideBack = (view: BackView) => decideBackIn(view, cues);
+const decideSilence = (view: SilenceView) => decideSilenceIn(view, cues);
 
 const NOW = 1_000_000_000;
 const DAY = 24 * 60 * 60_000;
@@ -49,7 +46,7 @@ describe("decideEntry", () => {
   it("greets a first meeting", () => {
     expect(decideEntry(view({ lastSeenAt: null }))).toEqual({
       kind: "greet",
-      cue: FIRST_MEETING_CUE,
+      cue: cues.firstMeeting,
       threadId: null,
     });
   });
@@ -57,7 +54,7 @@ describe("decideEntry", () => {
   it("welcomes back, raising a thread when there is one", () => {
     expect(decideEntry(view())).toEqual({
       kind: "greet",
-      cue: RETURN_CUE,
+      cue: cues.return,
       threadId: null,
     });
     expect(
@@ -66,23 +63,23 @@ describe("decideEntry", () => {
           threads: [{ id: "t", eventDate: null, openedAt: 1 }],
         }),
       ),
-    ).toEqual({ kind: "greet", cue: RETURN_WITH_THREAD_CUE, threadId: "t" });
+    ).toEqual({ kind: "greet", cue: cues.returnWithThread, threadId: "t" });
   });
 
   it("has her say they were away a while, or a long while, when they were", () => {
     const cue = (over: Partial<EntryView>) => decideEntry(view(over));
     expect(cue({ lastSeenAt: NOW - LONG_AWAY_MS + 1 })).toMatchObject({
-      cue: RETURN_CUE,
+      cue: cues.return,
     });
     expect(cue({ lastSeenAt: NOW - LONG_AWAY_MS })).toMatchObject({
-      cue: LONG_AWAY + RETURN_CUE,
+      cue: cues.longAway + cues.return,
     });
     expect(
       cue({
         lastSeenAt: NOW - VERY_LONG_AWAY_MS,
         threads: [{ id: "t", eventDate: null, openedAt: 1 }],
       }),
-    ).toMatchObject({ cue: VERY_LONG_AWAY + RETURN_WITH_THREAD_CUE });
+    ).toMatchObject({ cue: cues.veryLongAway + cues.returnWithThread });
   });
 
   it("doesn't say so again to a tab come back to later in that visit", () => {
@@ -94,7 +91,7 @@ describe("decideEntry", () => {
           lastLineAt: NOW - 35 * 60_000,
         }),
       ),
-    ).toMatchObject({ cue: RETURN_CUE });
+    ).toMatchObject({ cue: cues.return });
   });
 
   it("stays quiet right after a conversation, or a greeting nobody answered", () => {
@@ -126,7 +123,7 @@ describe("decideEntry: a tab come back to", () => {
   it("isn't a first meeting once they have talked this visit", () => {
     expect(
       decideEntry(view({ lastSeenAt: null, lastLineAt: NOW - JUST_HERE_MS })),
-    ).toEqual({ kind: "greet", cue: RETURN_CUE, threadId: null });
+    ).toEqual({ kind: "greet", cue: cues.return, threadId: null });
   });
 });
 
@@ -139,13 +136,13 @@ describe("decideBack", () => {
   });
 
   it("notices a short step away, soon after their last words", () => {
-    expect(decideBack(back())).toEqual({ kind: "notice", cue: BACK_CUE });
+    expect(decideBack(back())).toEqual({ kind: "notice", cue: cues.back });
   });
 
   it("welcomes them back as at an entry after a longer one", () => {
     expect(decideBack(back({ lastLineAt: NOW - JUST_HERE_MS }))).toEqual({
       kind: "greet",
-      cue: RETURN_CUE,
+      cue: cues.return,
       threadId: null,
     });
   });
@@ -173,7 +170,7 @@ describe("decideSilence", () => {
   it("makes one remark after the silence", () => {
     expect(decideSilence(silence())).toEqual({
       kind: "remark",
-      cue: SILENCE_CUE,
+      cue: cues.silence,
     });
   });
 

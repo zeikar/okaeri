@@ -3,12 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { openDatabase } from "../db/sqlite";
 import { Conversations, type Timers } from "./conversations";
-import {
-  BACK_CUE,
-  RETURN_CUE,
-  RETURN_WITH_THREAD_CUE,
-  SILENCE_CUE,
-} from "./cues";
+import { EN } from "./wording";
+
+const { cues } = EN;
 import { InMemoryMemory } from "../memory/in-memory-memory";
 import { MAX_UNANSWERED, SILENCE_MS } from "./speak-policy";
 import { SessionCloser } from "./session-closer";
@@ -81,6 +78,7 @@ function make() {
     idleMs: 30 * 60_000,
   });
   return new SpeakingFirst({
+    cues,
     db,
     scope: SCOPE,
     now: () => clock.now,
@@ -136,22 +134,22 @@ describe("SpeakingFirst.enter", () => {
   it("greets after time away, retries earlier closes, and notes the entry once the cue is asked for", async () => {
     seen(NOW - 3 * DAY);
     const speaking = make();
-    expect(await speaking.enter()).toBe(RETURN_CUE);
+    expect(await speaking.enter()).toBe(cues.return);
     expect(closer.retryPending).toHaveBeenCalledTimes(1);
     // A page that went before asking (a reload) got no greeting.
     expect(lastEntry()).toBeNull();
     clock.now += 1_000;
-    expect(speaking.cueAsked("d1", asked(RETURN_CUE))).toBeNull();
+    expect(speaking.cueAsked("d1", asked(cues.return))).toBeNull();
     expect(lastEntry()).toBe(NOW + 1_000);
   });
 
   it("doesn't repeat a greeting nobody answered, but greets a reload that never asked", async () => {
     seen(NOW - 3 * DAY);
     const speaking = make();
-    expect(await speaking.enter()).toBe(RETURN_CUE);
+    expect(await speaking.enter()).toBe(cues.return);
     clock.now += 60_000;
-    expect(await speaking.enter()).toBe(RETURN_CUE);
-    speaking.cueAsked("d1", asked(RETURN_CUE));
+    expect(await speaking.enter()).toBe(cues.return);
+    speaking.cueAsked("d1", asked(cues.return));
     clock.now += 60_000;
     expect(await speaking.enter()).toBeNull();
   });
@@ -169,7 +167,7 @@ describe("SpeakingFirst.enter", () => {
     await Promise.resolve();
     thread("t"); // the close opened a thread
     closer.finish();
-    expect(await entry).toBe(RETURN_WITH_THREAD_CUE);
+    expect(await entry).toBe(cues.returnWithThread);
     expect(closer.abortAll).not.toHaveBeenCalled();
   });
 
@@ -181,11 +179,11 @@ describe("SpeakingFirst.enter", () => {
     await Promise.resolve();
     clock.now += WAIT_MS;
     for (const t of timeouts.filter((t) => t.at <= clock.now)) t.run();
-    expect(await entry).toBe(RETURN_CUE);
+    expect(await entry).toBe(cues.return);
     expect(closer.abortAll).toHaveBeenCalledTimes(1);
     // Left for the next entry or silence tick, so her greeting and the
     // user's answer have the model.
-    speaking.cueAsked("d1", asked(RETURN_CUE));
+    speaking.cueAsked("d1", asked(cues.return));
     speaking.settled("d1", "held");
     expect(closer.retryPending).toHaveBeenCalledTimes(1);
   });
@@ -206,7 +204,7 @@ describe("SpeakingFirst.enter", () => {
       `INSERT INTO threads (id, user_id, character_id, text, source_session_id, expires_at, created_at)
        VALUES ('t', ?, ?, 'interview', 'old', ?, ?)`,
     ).run(SCOPE.userId, SCOPE.characterId, NOW + DAY, NOW - 1_000);
-    expect(await make().enter()).toBe(RETURN_WITH_THREAD_CUE);
+    expect(await make().enter()).toBe(cues.returnWithThread);
   });
 
   it("doesn't wait for a close when she stays quiet", async () => {
@@ -282,7 +280,7 @@ describe("SpeakingFirst.enter: a visit that ends during the wait", () => {
   it("stops the memory step and greets while the visit goes on", async () => {
     const { entry, idle } = await heldEntry(() => true);
     waitRunsOut();
-    expect(await entry).toBe(RETURN_CUE);
+    expect(await entry).toBe(cues.return);
     await idle();
     expect(memoryDoneAt()).toEqual({ at: null });
   });
@@ -293,10 +291,10 @@ describe("SpeakingFirst: the thread she raises", () => {
     seen(NOW - 3 * DAY);
     thread("t");
     const speaking = make();
-    expect(await speaking.enter()).toBe(RETURN_WITH_THREAD_CUE);
+    expect(await speaking.enter()).toBe(cues.returnWithThread);
     return speaking;
   }
-  const cue = asked(RETURN_WITH_THREAD_CUE);
+  const cue = asked(cues.returnWithThread);
 
   it("names the thread for the cue's request, also on a tool round, and closes it once her line is in a session", async () => {
     const speaking = await cued();
@@ -335,7 +333,7 @@ describe("SpeakingFirst: the thread she raises", () => {
     expect(closedAt("t")).toBeNull();
 
     clock.now += 11 * 60_000;
-    expect(await speaking.enter()).toBe(RETURN_WITH_THREAD_CUE);
+    expect(await speaking.enter()).toBe(cues.returnWithThread);
     speaking.cueAsked("d2", cue);
     speaking.notRaised("d2");
     speaking.settled("d2", "session");
@@ -357,12 +355,12 @@ describe("SpeakingFirst: a tab come back to", () => {
   it("greets like an entry, keeping the visit's held lines", async () => {
     seen(NOW - 3 * DAY);
     const speaking = make();
-    expect(await speaking.enter()).toBe(RETURN_CUE);
-    speaking.cueAsked("d1", asked(RETURN_CUE));
+    expect(await speaking.enter()).toBe(cues.return);
+    speaking.cueAsked("d1", asked(cues.return));
     conversations.replyProduced({ id: "d1", type: "direction" }, "おかえり");
     conversations.settled("d1", true);
     clock.now += 40 * 60_000;
-    expect(await speaking.returned()).toBe(RETURN_CUE);
+    expect(await speaking.returned()).toBe(cues.return);
     expect(db.prepare("SELECT COUNT(*) AS n FROM held_lines").get()).toEqual({
       n: 1,
     });
@@ -372,11 +370,11 @@ describe("SpeakingFirst: a tab come back to", () => {
     seen(NOW - 3 * DAY);
     thread("t");
     const speaking = make();
-    expect(await speaking.enter()).toBe(RETURN_WITH_THREAD_CUE);
-    speaking.cueAsked("d1", asked(RETURN_WITH_THREAD_CUE));
+    expect(await speaking.enter()).toBe(cues.returnWithThread);
+    speaking.cueAsked("d1", asked(cues.returnWithThread));
     speaking.settled("d1", "held");
     clock.now += 40 * 60_000;
-    expect(await speaking.returned()).toBe(RETURN_CUE);
+    expect(await speaking.returned()).toBe(cues.return);
   });
 
   it("stays quiet when they talked a few minutes before hiding the tab", async () => {
@@ -404,15 +402,15 @@ describe("SpeakingFirst: seen back by the camera", () => {
     const speaking = await talking();
     clock.now += 4 * 60_000;
     const before = lastEntry();
-    expect(await speaking.back()).toBe(BACK_CUE);
-    speaking.cueAsked("d1", asked(BACK_CUE));
+    expect(await speaking.back()).toBe(cues.back);
+    speaking.cueAsked("d1", asked(cues.back));
     expect(lastEntry()).toBe(before);
   });
 
   it("welcomes them back after a longer one", async () => {
     const speaking = await talking();
     clock.now += 40 * 60_000;
-    expect(await speaking.back()).toBe(RETURN_CUE);
+    expect(await speaking.back()).toBe(cues.return);
   });
 });
 
@@ -429,16 +427,16 @@ describe("SpeakingFirst: silence", () => {
     clock.now += SILENCE_MS - 1;
     expect(speaking.silence()).toBeNull();
     clock.now += 1;
-    expect(speaking.silence()).toBe(SILENCE_CUE);
+    expect(speaking.silence()).toBe(cues.silence);
   });
 
   it("stops after her lines go unanswered, and starts again once the user speaks", async () => {
     const speaking = await entered();
-    speaking.cueAsked("d0", asked(RETURN_CUE)); // the greeting counts
+    speaking.cueAsked("d0", asked(cues.return)); // the greeting counts
     for (let i = 1; i < MAX_UNANSWERED; i++) {
       clock.now += SILENCE_MS;
-      expect(speaking.silence()).toBe(SILENCE_CUE);
-      speaking.cueAsked(`d${i}`, asked(SILENCE_CUE));
+      expect(speaking.silence()).toBe(cues.silence);
+      speaking.cueAsked(`d${i}`, asked(cues.silence));
     }
     clock.now += SILENCE_MS;
     expect(speaking.silence()).toBeNull();
@@ -446,14 +444,14 @@ describe("SpeakingFirst: silence", () => {
     conversations.userLine("u1", "hi");
     speaking.userSpoke();
     clock.now += SILENCE_MS;
-    expect(speaking.silence()).toBe(SILENCE_CUE);
+    expect(speaking.silence()).toBe(cues.silence);
   });
 
   it("counts her last cue as activity, even before its line settles", async () => {
     const speaking = await entered();
     clock.now += SILENCE_MS;
     speaking.silence();
-    speaking.cueAsked("d1", asked(SILENCE_CUE));
+    speaking.cueAsked("d1", asked(cues.silence));
     clock.now += SILENCE_MS - 1;
     expect(speaking.silence()).toBeNull();
   });
@@ -462,9 +460,9 @@ describe("SpeakingFirst: silence", () => {
     const speaking = await entered();
     closer.retryPending.mockClear();
     clock.now += SILENCE_MS;
-    expect(speaking.silence()).toBe(SILENCE_CUE);
+    expect(speaking.silence()).toBe(cues.silence);
     expect(closer.retryPending).not.toHaveBeenCalled();
-    speaking.cueAsked("d1", asked(SILENCE_CUE));
+    speaking.cueAsked("d1", asked(cues.silence));
     clock.now += 60_000;
     expect(speaking.silence()).toBeNull();
     expect(closer.retryPending).toHaveBeenCalledTimes(1);
@@ -484,7 +482,7 @@ describe("SpeakingFirst: silence", () => {
     const speaking = await entered();
     clock.now += SILENCE_MS;
     speaking.silence();
-    speaking.cueAsked("d1", asked(SILENCE_CUE));
+    speaking.cueAsked("d1", asked(cues.silence));
     expect(lastEntry()).toBeNull();
   });
 });

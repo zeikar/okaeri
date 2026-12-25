@@ -107,22 +107,6 @@ export function parseForecast(json: unknown): Weather {
   };
 }
 
-const SKY_WORDS: Record<Sky, string> = {
-  clear: "clear",
-  "partly-cloudy": "partly cloudy",
-  cloudy: "overcast",
-  fog: "foggy",
-  drizzle: "drizzling",
-  rain: "raining",
-  snow: "snowing",
-  storm: "a thunderstorm",
-};
-
-/** The line her situation gets. */
-export function weatherLine(weather: Weather): string {
-  return `The current weather where they are: ${SKY_WORDS[weather.sky]}, ${Math.round(weather.temperatureC)}°C. Mention it only when it fits, not as small talk.`;
-}
-
 type Fetch = (url: string, init: { signal: AbortSignal }) => Promise<Response>;
 
 /**

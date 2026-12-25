@@ -21,10 +21,6 @@ import { heardLine } from "../src/app/lib/server-reports";
 import { getCharacter } from "../src/character";
 import type { ChatInput, Timers } from "../src/conversation/conversations";
 import { formatLocalTime } from "../src/llm/reply-json";
-import {
-  FIRST_MEETING_CUE,
-  RETURN_WITH_THREAD_CUE,
-} from "../src/conversation/cues";
 import { createApp, type App } from "../src/server/app";
 import { createProvider } from "../src/server/llm";
 import { turnPrompt } from "../src/server/turn-prompt";
@@ -82,9 +78,13 @@ function checkOpens(app: App, scenario: Scenario): void {
 }
 
 /** Her greeting in a scripted visit, by its cue. */
-function scriptedGreeting(cue: string, { greetings }: EvalSet): string {
-  if (cue === FIRST_MEETING_CUE) return greetings.firstMeeting;
-  if (cue.endsWith(RETURN_WITH_THREAD_CUE)) return greetings.withThread;
+function scriptedGreeting(
+  cue: string,
+  { wording: { cues } }: App,
+  { greetings }: EvalSet,
+): string {
+  if (cue === cues.firstMeeting) return greetings.firstMeeting;
+  if (cue.endsWith(cues.returnWithThread)) return greetings.withThread;
   return greetings.plain;
 }
 /** How long one scripted line takes, hers included. */
@@ -123,7 +123,7 @@ export async function runScenario(
       });
       const cue = await app.speaking.enter();
       if (cue !== null) {
-        script.push(scriptedGreeting(cue, set));
+        script.push(scriptedGreeting(cue, app, set));
         await say(app, brain, { kind: "direction", text: cue });
         clock.now += LINE_MS;
       }
@@ -156,7 +156,7 @@ export async function runScenario(
       // blamed for it.
       if (
         !prompt.some(
-          (m) => m.role === "system" && m.content.startsWith("## Now"),
+          (m) => m.role === "system" && m.content.startsWith(app.wording.now),
         )
       ) {
         throw new Error("Her context failed to build; the log above says why");

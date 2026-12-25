@@ -3,15 +3,7 @@
  * caller reads the state, passes it in, and acts on the decision. Rules
  * decide; the LLM is called only once they say speak.
  */
-import {
-  BACK_CUE,
-  FIRST_MEETING_CUE,
-  LONG_AWAY,
-  RETURN_CUE,
-  RETURN_WITH_THREAD_CUE,
-  SILENCE_CUE,
-  VERY_LONG_AWAY,
-} from "./cues";
+import type { Cues } from "./wording";
 
 export type PolicyThread = {
   id: string;
@@ -53,14 +45,14 @@ export const JUST_HERE_MS = 10 * 60_000;
 export const LONG_AWAY_MS = 7 * 24 * 60 * 60_000;
 export const VERY_LONG_AWAY_MS = 3 * LONG_AWAY_MS;
 
-export function decideEntry(view: EntryView): EntryDecision {
+export function decideEntry(view: EntryView, cues: Cues): EntryDecision {
   if (!view.speakFirst) return { kind: "quiet", reason: "off" };
   if (
     view.lastSeenAt === null &&
     view.lastEntryAt === null &&
     view.lastLineAt === null
   ) {
-    return { kind: "greet", cue: FIRST_MEETING_CUE, threadId: null };
+    return { kind: "greet", cue: cues.firstMeeting, threadId: null };
   }
   // A greeting nobody answered counts too, so it isn't repeated with the
   // same elapsed time.
@@ -73,18 +65,18 @@ export function decideEntry(view: EntryView): EntryDecision {
   if (away < JUST_HERE_MS) return { kind: "quiet", reason: "just-here" };
   const absence =
     away >= VERY_LONG_AWAY_MS
-      ? VERY_LONG_AWAY
+      ? cues.veryLongAway
       : away >= LONG_AWAY_MS
-        ? LONG_AWAY
+        ? cues.longAway
         : "";
   const thread = pickThread(view.threads, view.today, view.now);
   return thread
     ? {
         kind: "greet",
-        cue: absence + RETURN_WITH_THREAD_CUE,
+        cue: absence + cues.returnWithThread,
         threadId: thread.id,
       }
-    : { kind: "greet", cue: absence + RETURN_CUE, threadId: null };
+    : { kind: "greet", cue: absence + cues.return, threadId: null };
 }
 
 /** A thread opened less than this ago was just talked about. */
@@ -137,7 +129,7 @@ export type SilenceDecision =
   | { kind: "quiet"; reason: "off" | "too-soon" | "unanswered" | "closing" }
   | { kind: "remark"; cue: string };
 
-export function decideSilence(view: SilenceView): SilenceDecision {
+export function decideSilence(view: SilenceView, cues: Cues): SilenceDecision {
   if (!view.speakFirst) return { kind: "quiet", reason: "off" };
   if (view.now - view.lastActivityAt < SILENCE_MS) {
     return { kind: "quiet", reason: "too-soon" };
@@ -146,7 +138,7 @@ export function decideSilence(view: SilenceView): SilenceDecision {
     return { kind: "quiet", reason: "unanswered" };
   }
   if (view.closing) return { kind: "quiet", reason: "closing" };
-  return { kind: "remark", cue: SILENCE_CUE };
+  return { kind: "remark", cue: cues.silence };
 }
 
 /**
@@ -173,12 +165,12 @@ export type BackDecision =
  * soon after their last words, she just notices it, unless her last lines
  * went unanswered or a close is running.
  */
-export function decideBack(view: BackView): BackDecision {
-  const entry = decideEntry(view);
+export function decideBack(view: BackView, cues: Cues): BackDecision {
+  const entry = decideEntry(view, cues);
   if (entry.kind === "greet" || entry.reason === "off") return entry;
   if (view.unanswered >= MAX_UNANSWERED) {
     return { kind: "quiet", reason: "unanswered" };
   }
   if (view.closing) return { kind: "quiet", reason: "closing" };
-  return { kind: "notice", cue: BACK_CUE };
+  return { kind: "notice", cue: cues.back };
 }

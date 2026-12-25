@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../db/sqlite";
 import { InMemoryMemory } from "../memory/in-memory-memory";
 import { estimateTokens } from "../memory/tokens";
-import { ago, buildContext, contextBudgets } from "./context";
+import { buildContext, contextBudgets } from "./context";
+import { EN } from "./wording";
 
 const SCOPE = { userId: "local", characterId: "okaeri" };
 const NOW = new Date(2026, 11, 18, 14, 5).getTime();
@@ -16,7 +17,10 @@ let memory: InMemoryMemory;
 
 /** Both parts, for what she is told; placement is tested on its own. */
 async function context(now = NOW) {
-  const built = await buildContext({ db, scope: SCOPE, memory, now }, BUDGETS);
+  const built = await buildContext(
+    { db, scope: SCOPE, memory, wording: EN, now },
+    BUDGETS,
+  );
   return `${built.text}\n\n${built.situation}`;
 }
 
@@ -41,6 +45,7 @@ describe("buildContext", () => {
         db,
         scope: SCOPE,
         memory,
+        wording: EN,
         now: NOW,
         weather: {
           sky: "snow",
@@ -197,7 +202,7 @@ describe("buildContext: an item too big for its part", () => {
 
     const small = contextBudgets(4_096);
     const { text } = await buildContext(
-      { db, scope: SCOPE, memory, now: NOW },
+      { db, scope: SCOPE, memory, wording: EN, now: NOW },
       small,
     );
     const summary = text.split("\n").find((line) => line.includes("가가"))!;
@@ -220,11 +225,11 @@ describe("buildContext: speaking first", () => {
       "INSERT INTO relationship (user_id, character_id, last_seen_at, session_count) VALUES (?, ?, ?, 1)",
     ).run(SCOPE.userId, SCOPE.characterId, NOW - DAY);
     const a = await buildContext(
-      { db, scope: SCOPE, memory, now: NOW },
+      { db, scope: SCOPE, memory, wording: EN, now: NOW },
       BUDGETS,
     );
     const b = await buildContext(
-      { db, scope: SCOPE, memory, now: NOW + 5 * 60_000 },
+      { db, scope: SCOPE, memory, wording: EN, now: NOW + 5 * 60_000 },
       BUDGETS,
     );
     expect(a.text).toBe(b.text);
@@ -241,7 +246,7 @@ describe("buildContext: speaking first", () => {
       ],
     } as unknown as InMemoryMemory;
     const { text } = await buildContext(
-      { db, scope: SCOPE, memory: fixed, now: NOW },
+      { db, scope: SCOPE, memory: fixed, wording: EN, now: NOW },
       BUDGETS,
     );
     expect(text.indexOf("older")).toBeLessThan(text.indexOf("newer"));
@@ -255,11 +260,11 @@ describe("buildContext: speaking first", () => {
     thread.run("t1", SCOPE.userId, SCOPE.characterId, "면접", NOW + DAY, 1);
     thread.run("t2", SCOPE.userId, SCOPE.characterId, "이사", NOW + DAY, 2);
     const plain = await buildContext(
-      { db, scope: SCOPE, memory, now: NOW },
+      { db, scope: SCOPE, memory, wording: EN, now: NOW },
       BUDGETS,
     );
     const { text, situation, raised } = await buildContext(
-      { db, scope: SCOPE, memory, now: NOW, raiseThreadId: "t1" },
+      { db, scope: SCOPE, memory, wording: EN, now: NOW, raiseThreadId: "t1" },
       BUDGETS,
     );
     expect(raised).toBe(true);
@@ -287,18 +292,5 @@ describe("contextBudgets", () => {
       threadTokens: 400,
       requestTokens: 500,
     });
-  });
-});
-
-describe("ago", () => {
-  it.each([
-    [20_000, "just now"],
-    [30_000, "a minute ago"],
-    [5 * 60_000, "5 minutes ago"],
-    [90 * 60_000, "2 hours ago"],
-    [30 * 60 * 60_000, "30 hours ago"],
-    [3 * DAY, "3 days ago"],
-  ])("%i ms → %s", (ms, expected) => {
-    expect(ago(ms)).toBe(expected);
   });
 });

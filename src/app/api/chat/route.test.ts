@@ -16,6 +16,7 @@ vi.mock("@charivo/server/openai", () => ({
 const app = vi.hoisted(() => ({ current: undefined as unknown }));
 vi.mock("../../../server/app", () => ({ getApp: () => app.current }));
 
+import { EN } from "../../../conversation/wording";
 import { Conversations } from "../../../conversation/conversations";
 import { InMemoryMemory } from "../../../memory/in-memory-memory";
 import { openDatabase } from "../../../db/sqlite";
@@ -62,6 +63,7 @@ beforeEach(() => {
   app.current = {
     db,
     scope: { userId: "local", characterId: "okaeri" },
+    wording: EN,
     now: Date.now,
     memory: new InMemoryMemory(),
     conversations: new Conversations({
