@@ -154,7 +154,8 @@ Checks: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`,
 `pnpm build`. `pnpm test:e2e` builds the app and runs it with Playwright
 against a stub model.
 
-`pnpm build:mac` packages the app into `dist/`, signed ad hoc and without
+`pnpm build:mac` packages the app into `dist/` as `okaeri dev`, which keeps its
+data and settings apart from the installed app's, signed ad hoc and without
 updates. To release, push a `v*` tag, which gives the version: GitHub builds,
 signs and publishes it, and installed apps update to it. A tag such as
 `v0.2.0-rc.1` makes a prerelease, which none updates to; installed by hand, it

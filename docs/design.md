@@ -144,9 +144,10 @@ the machine on its own (analytics, CDN fetches).
   never a microphone. The routes still check that a POST is JSON. (In dev the
   page's files come through the same scheme from Vite's loopback port, which
   serves no route.) What she keeps is in Electron's `userData` folder:
-  `~/Library/Application Support/okaeri` for the installed app, `.data/`
-  (gitignored) from source, so dev never opens the installed app's memory. The
-  database is there, with its schema version in `user_version`, and
+  `~/Library/Application Support/okaeri` for the installed app, `okaeri dev`
+  beside it for a local build, `.data/` (gitignored) from source, so dev never
+  opens the installed app's memory. The database is there, with its schema
+  version in `user_version`, and
   `settings.json`, with the OpenAI key encrypted through the system's keychain
   (`safeStorage`). The page learns only that a key is saved.
 - **One visit at a time.** There is one window, and one instance: a second

@@ -72,7 +72,10 @@ jobs:
         env:
           # GitHub's latest leaves out prereleases, so one reaches nobody.
           MAIN_VITE_UPDATE_FEED: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
-        run: pnpm build:mac "-c.extraMetadata.version=$VERSION"
+        # Not `pnpm build:mac`, which makes okaeri dev.
+        run: |
+          pnpm build
+          pnpm exec electron-builder --mac "-c.extraMetadata.version=$VERSION"
 
       - name: Verify signature
         run: |

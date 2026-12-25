@@ -114,8 +114,8 @@ function addTray(): void {
   tray = new Tray(trayIcon);
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: "Open okaeri", click: showWindow },
-      { label: "Quit okaeri", click: () => app.quit() },
+      { label: `Open ${app.name}`, click: showWindow },
+      { label: `Quit ${app.name}`, click: () => app.quit() },
     ]),
   );
 }
