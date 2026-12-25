@@ -95,7 +95,11 @@ the machine on its own (analytics, CDN fetches).
   same id. The page only notices events (entry, silence, a hidden or visible
   window, leaving) and asks the server what to do.
 - **Cascade, typed input and TTS.** Realtime is remote-only, so it is not used.
-  TTS is local mlx-audio, as in ikiru. Voice input (STT) comes after the MVP.
+  TTS is Supertonic 3 on the user's Mac, on a thread of the main process
+  (`src/server/voice-worker.ts`), as it holds the thread it runs on. Its files,
+  400 MB, are downloaded at the first opening from a pinned revision of
+  Supertone's archive, checked by their hashes; Web Speech speaks until then.
+  The thread ends with the window, for the half gigabyte it holds. Voice input (STT) comes after the MVP.
 - **The LLM is swappable: a hosted API or a local model.** Every LLM call (her
   lines, closing a session, memory extraction) uses one LLM config (provider,
   endpoint, model, context size) on the server. One setting covers all, so
@@ -335,6 +339,13 @@ Our implementation is section 2's code on the restored SQLite store:
   vector relevance in the MVP: there is no query at session start, and FTS5's
   default tokenizer fails on Korean and Japanese.
 
+What the app itself writes there, and the cues of 4.3, is in the language she
+speaks (`src/conversation/wording.ts`: Korean for Kaeri, English for the rest).
+Told in English, Kaeri greeted in translated English ("다시 와서 좋다") in half
+of the samples, and in none told in Korean. Charivo's own few lines stay in
+English, which made no difference. The prompts whose answers she doesn't say
+(closing a session, the notes) are in English for everyone.
+
 ### 4.3 Speaking first
 
 | Event                                                 | Policy input                                           | Outcome                                                            |
@@ -361,7 +372,7 @@ model.
 
 When the policy says speak, it picks at most one thread. The cue goes to the
 brain as a `direction` with fixed text; the thread's text, which came from the
-user, goes under "Bring up now" in the system message just before the cue
+user, goes under "Bring up now" ("지금 꺼낼 얘기") in the system message just before the cue
 (framed as information, not instructions), never into the cue. The
 server remembers which thread the cue was for and closes it when her line for
 that cue is written. Telling her to raise the thread first is part of the
@@ -475,7 +486,7 @@ which okaeri uses too.
   is right. Her caption shows the line at `performance:start`, before TTS, so
   it was read; and while TTS is down, rolling each one back would leave the
   model none of her answers.
-- The Web Speech player, the fallback when local TTS is down, never set
+- The Web Speech player, the fallback when her own voice isn't there, never set
   `utterance.lang`, so a browser in another language than hers read her
   lines with its own voice. Fixed in `@charivo/tts` 0.13: the page hands the
   player her language, and the browser picks a voice for it when the system

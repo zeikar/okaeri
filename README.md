@@ -89,9 +89,14 @@ What Settings holds:
 
 Saving the first three restarts okaeri; the last two apply at once.
 
-Her voice is local [mlx-audio](https://github.com/Blaizzy/mlx-audio) when
-`pnpm tts`, from a clone of this repository, is running as you open her (it
-needs `uv`), and one of macOS's own voices otherwise.
+Her voice is made on your Mac by
+[Supertonic 3](https://huggingface.co/supertone-oss-archive/supertonic-3). The
+first time you open her she downloads it from Hugging Face, once, about 400 MB;
+until it is there, and if it fails (it needs macOS 14), one of macOS's own
+voices speaks for her.
+The model is Supertone's, under the OpenRAIL-M license, whose
+[use restrictions](https://huggingface.co/supertone-oss-archive/supertonic-3/blob/main/LICENSE)
+apply to what you do with it.
 
 Your conversations and her memory are kept in
 `~/Library/Application Support/okaeri/okaeri.db`. Your settings are in
@@ -201,4 +206,7 @@ MIT. The characters' models are under Iki's MIT license; see
 [characters/README.md](./characters/README.md). The camera's face detector
 is Google's MediaPipe, under Apache 2.0; see [vision/README.md](./vision/README.md).
 The Korean font of her lines is [Hahmlet](https://github.com/hyper-type/hahmlet),
-under the SIL Open Font License 1.1.
+under the SIL Open Font License 1.1. Her voice is made with code after
+[Supertonic](https://github.com/supertone-inc/supertonic)'s and with
+[ONNX Runtime](https://github.com/microsoft/onnxruntime), both under the MIT
+license; their notices are in [licenses/](./licenses/).

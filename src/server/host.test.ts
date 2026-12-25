@@ -37,7 +37,6 @@ describe("the host", () => {
       join(folder, "character.json"),
       JSON.stringify({
         name: "Mio",
-        localVoice: { voice: "vivian", language: "english" },
         model: "mio.iki",
       }),
     );

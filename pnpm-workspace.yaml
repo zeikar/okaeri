@@ -3,6 +3,8 @@ allowBuilds:
   "@tailwindcss/oxide": true
   # Comes with electron-builder, for Windows installers alone.
   electron-winstaller: false
+  # Only fetches GPU libraries, for Linux.
+  onnxruntime-node: false
 
 # pnpm 11 refuses packages published in the last 24h; our own releases are
 # meant to be picked up right after they ship.

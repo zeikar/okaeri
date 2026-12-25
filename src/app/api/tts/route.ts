@@ -1,19 +1,7 @@
-import { createMlxAudioTTSProvider } from "@charivo/server/mlx-audio";
-import { getCharacter } from "../../../character";
+import { SAMPLE_RATE } from "../../../server/voice-text";
+import { speakLine, voiceReady } from "../../../server/voice";
 import { refuseCaller } from "../caller-check";
-import {
-  CHAT_REPLY_MAX_CHARS,
-  TTS_INSTRUCTIONS_MAX_CHARS,
-} from "../chat-limits";
-
-// The server `pnpm tts` starts, at the provider's default address. The request
-// has no model field to read, so a caller cannot make it load another model.
-let provider: ReturnType<typeof createMlxAudioTTSProvider> | undefined;
-function localVoice() {
-  const { voice, language } = getCharacter().localVoice;
-  provider ??= createMlxAudioTTSProvider({ defaultVoice: voice, language });
-  return provider;
-}
+import { CHAT_REPLY_MAX_CHARS } from "../chat-limits";
 
 export async function POST(request: Request) {
   const refusal = refuseCaller(request);
@@ -25,12 +13,9 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "Invalid JSON body" }, { status: 400 });
   }
-  // The voice is the provider's: the remote player always sends one, an OpenAI
-  // name when the character has none. Its speed has no counterpart here.
-  const { text: rawText, instructions } = (body ?? {}) as {
-    text?: unknown;
-    instructions?: unknown;
-  };
+  // The voice is the character's: the remote player always sends one, an
+  // OpenAI name.
+  const { text: rawText } = (body ?? {}) as { text?: unknown };
   const text = typeof rawText === "string" ? rawText.trim() : "";
   if (text === "" || text.length > CHAT_REPLY_MAX_CHARS) {
     return Response.json(
@@ -38,39 +23,19 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  if (
-    instructions !== undefined &&
-    (typeof instructions !== "string" ||
-      instructions.length > TTS_INSTRUCTIONS_MAX_CHARS)
-  ) {
-    return Response.json(
-      {
-        error: `instructions must be a string of at most ${TTS_INSTRUCTIONS_MAX_CHARS} characters`,
-      },
-      { status: 400 },
-    );
-  }
 
-  try {
-    // Stopping her line cancels the stream, and the synthesis with it.
-    const speech = await localVoice().generateSpeechStream(text, {
-      instructions,
-    });
-    const { sampleRate, channels } = speech.format;
-    // A failure after this point breaks the stream, which the player reports.
-    return new Response(speech.body, {
-      headers: {
-        "Content-Type": `audio/pcm; rate=${sampleRate}; channels=${channels}`,
-        "Cache-Control": "no-store",
-      },
-    });
-  } catch (error) {
-    // One line, because a page load without the server, which is optional,
-    // lands here too.
-    console.error(`Local TTS error: ${error}`);
+  if (!voiceReady()) {
     return Response.json(
-      { error: "Failed to generate speech" },
-      { status: 502 },
+      { error: "Her voice is still being downloaded" },
+      { status: 503 },
     );
   }
+  // Stopping her line cancels the stream, and the synthesis with it. A failure
+  // breaks the stream, which the player reports.
+  return new Response(speakLine(text), {
+    headers: {
+      "Content-Type": `audio/pcm; rate=${SAMPLE_RATE}; channels=1`,
+      "Cache-Control": "no-store",
+    },
+  });
 }

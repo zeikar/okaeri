@@ -1,17 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CHAT_REPLY_MAX_CHARS } from "../chat-limits";
 import { POST } from "./route";
 
-// Not the provider's defaults, so the test sees that the character's are sent.
-vi.mock("../../../character", () => ({
-  getCharacter: () => ({
-    localVoice: { voice: "test-voice", language: "test-language" },
-  }),
-}));
-
-const upstream = vi.fn<typeof fetch>();
-const pcm = (body: BodyInit) =>
-  new Response(body, { headers: { "content-type": "audio/pcm" } });
+const voice = vi.hoisted(() => ({ voiceReady: vi.fn(), speakLine: vi.fn() }));
+vi.mock("../../../server/voice", () => voice);
 
 function post(
   body: unknown,
@@ -26,43 +18,22 @@ function post(
   );
 }
 
-const sent = () => JSON.parse(upstream.mock.calls[0]![1]!.body as string);
-
 beforeEach(() => {
-  upstream.mockReset();
-  upstream.mockImplementation(async () => pcm("pcm-bytes"));
-  vi.stubGlobal("fetch", upstream);
-  vi.spyOn(console, "error").mockImplementation(() => {});
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
+  voice.voiceReady.mockReset().mockReturnValue(true);
+  voice.speakLine
+    .mockReset()
+    .mockImplementation(() => new Response("pcm-bytes").body);
 });
 
 describe("POST /api/tts", () => {
-  it("streams the server's PCM under the label the remote player reads", async () => {
-    const response = await post({
-      text: " Hello! ",
-      voice: "x",
-      speed: 9,
-      instructions: "Softly.",
-    });
-
+  it("streams her PCM under the label the remote player reads", async () => {
+    const response = await post({ text: " Hello! ", voice: "x", speed: 9 });
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe(
-      "audio/pcm; rate=24000; channels=1",
+      "audio/pcm; rate=44100; channels=1",
     );
     expect(await response.text()).toBe("pcm-bytes");
-    expect(upstream.mock.calls[0]![0]).toBe(
-      "http://127.0.0.1:8000/v1/audio/speech",
-    );
-    expect(sent()).toMatchObject({
-      input: "Hello!",
-      voice: "test-voice",
-      instruct: "Softly.",
-      lang_code: "test-language",
-    });
+    expect(voice.speakLine).toHaveBeenCalledWith("Hello!");
   });
 
   it.each([
@@ -73,43 +44,20 @@ describe("POST /api/tts", () => {
     ["too long", { text: "a".repeat(CHAT_REPLY_MAX_CHARS + 1) }],
     ["null", null],
     ["not JSON", "{"],
-  ])(
-    "refuses a text that is %s without calling the server",
-    async (_, body) => {
-      expect((await post(body)).status).toBe(400);
-      expect(upstream).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([
-    ["not a string", 5],
-    ["too long", "a".repeat(301)],
-  ])("refuses instructions that are %s", async (_, instructions) => {
-    expect((await post({ text: "Hi", instructions })).status).toBe(400);
-    expect(upstream).not.toHaveBeenCalled();
+  ])("refuses a text that is %s", async (_, body) => {
+    expect((await post(body)).status).toBe(400);
+    expect(voice.voiceReady).not.toHaveBeenCalled();
   });
 
   it("refuses a caller with 415", async () => {
     const headers = { "content-type": "text/plain" };
     expect((await post({ text: "Hi" }, headers)).status).toBe(415);
-    expect(upstream).not.toHaveBeenCalled();
+    expect(voice.voiceReady).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["is down", () => Promise.reject(new TypeError("fetch failed"))],
-    ["errors", async () => new Response("no", { status: 500 })],
-    ["is another program", async () => new Response("<html>")],
-  ])("answers 502 when the server %s", async (_, answer) => {
-    upstream.mockImplementation(answer);
-    expect((await post({ text: "Hi" })).status).toBe(502);
-  });
-
-  it("cancels the synthesis when the response body is cancelled", async () => {
-    const cancel = vi.fn();
-    upstream.mockImplementation(async () =>
-      pcm(new ReadableStream({ cancel })),
-    );
-    await (await post({ text: "Hi" })).body!.cancel();
-    expect(cancel).toHaveBeenCalledTimes(1);
+  it("answers 503 until her voice is downloaded", async () => {
+    voice.voiceReady.mockReturnValue(false);
+    expect((await post({ text: "Hi" })).status).toBe(503);
+    expect(voice.speakLine).not.toHaveBeenCalled();
   });
 });

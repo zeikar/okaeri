@@ -7,7 +7,9 @@ import trayIcon from "../../resources/trayTemplate.png?asset";
 import { endCurrentVisit } from "../server/app";
 import { errorKind } from "../server/error-kind";
 import { host, setHost } from "../server/host";
+import voiceWorker from "../server/voice-worker?modulePath";
 import { createSettingsStore, settingsEnv } from "../server/settings";
+import { restVoice } from "../server/voice";
 import { handleScheme, registerScheme } from "./protocol";
 import { isCameraAlone, isOwnPage, PAGE_URL } from "./renderer-trust";
 import { watchForUpdates } from "./updates";
@@ -34,6 +36,7 @@ if (!app.requestSingleInstanceLock()) app.exit();
 setHost({
   resourcesDir: app.isPackaged ? process.resourcesPath : process.cwd(),
   databasePath: join(app.getPath("userData"), "okaeri.db"),
+  voiceWorker,
   // An installed app isn't set up by whatever shell opened it.
   env: () => (app.isPackaged ? {} : process.env),
 });
@@ -87,9 +90,11 @@ function showWindow(): void {
 
 /**
  * Ends the visit from here too, so a session's close never depends on the
- * page's own report arriving. One that did has left no visit to end.
+ * page's own report arriving. One that did has left no visit to end. In the
+ * tray she has no use for her voice.
  */
 function leave(): void {
+  restVoice();
   try {
     endCurrentVisit();
   } catch (error) {

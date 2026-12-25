@@ -8,14 +8,14 @@ import { CharacterError, DEFAULT_CHARACTER, loadCharacter } from "./character";
 
 describe("the shipped characters", () => {
   it("loads Stella, the English one, by default", () => {
-    const { character, language, localVoice, modelPath } = loadCharacter({});
+    const { character, language, voiceName, modelPath } = loadCharacter({});
     expect(DEFAULT_CHARACTER).toBe("stella");
     expect(character).toMatchObject({ id: "stella", name: "Stella" });
     expect(modelPath.endsWith(join("characters", "stella", "model.iki"))).toBe(
       true,
     );
     expect(language).toBe("en");
-    expect(localVoice.language).toBe("english");
+    expect(voiceName).toBe("F1");
   });
 
   it("gives Stella her room, with the lamp that lights it", () => {
@@ -29,13 +29,13 @@ describe("the shipped characters", () => {
   });
 
   it("loads Kaeri, with okaeri as her id so what she remembers stays hers", () => {
-    const { character, language, localVoice, modelPath } = loadCharacter({
+    const { character, language, voiceName, modelPath } = loadCharacter({
       OKAERI_CHARACTER: "okaeri",
     });
     expect(language).toBe("ko");
     expect(character.id).toBe("okaeri");
     expect(character.name.trim()).not.toBe("");
-    expect(localVoice.voice).not.toBe("");
+    expect(voiceName).toBe("F1");
     expect(modelPath.endsWith(join("characters", "okaeri", "model.iki"))).toBe(
       true,
     );
@@ -52,8 +52,7 @@ describe("loadCharacter", () => {
   const VALID = {
     name: "Mio",
     personality: "Quiet and dry.",
-    voice: { volume: 0.5, instructions: "Calm." },
-    localVoice: { voice: "vivian", language: "english" },
+    voice: { name: "M2", volume: 0.5 },
     model: "mio.iki",
   };
   function write(id: string, json: unknown, model = "mio.iki") {
@@ -71,15 +70,17 @@ describe("loadCharacter", () => {
 
   it("reads the folder OKAERI_CHARACTER names, its name as the id", () => {
     write("mio", VALID);
-    const { character, language, localVoice, modelPath } = load("mio");
+    const { character, language, voiceName, modelPath } = load("mio");
     expect(language).toBe("en"); // unset
     expect(character).toMatchObject({
       id: "mio",
       name: "Mio",
       personality: "Quiet and dry.",
-      voice: { volume: 0.5, instructions: "Calm." },
+      voice: { volume: 0.5 },
     });
-    expect(localVoice).toEqual({ voice: "vivian", language: "english" });
+    expect(voiceName).toBe("M2");
+    write("unsaid", { ...VALID, voice: undefined });
+    expect(load("unsaid").voiceName).toBe("F1");
     expect(modelPath).toBe(join(dir, "mio", "mio.iki"));
   });
 
@@ -114,7 +115,11 @@ describe("loadCharacter", () => {
       ["badlang", { ...VALID, language: "Korean" }, /"language"/],
       ["typo", { ...VALID, personalty: "x" }, /unknown field "personalty"/],
       ["loud", { ...VALID, voice: { volume: 2 } }, /voice.volume/],
-      ["novoice", { ...VALID, localVoice: undefined }, /"localVoice"/],
+      [
+        "novoice",
+        { ...VALID, voice: { name: "F9" } },
+        /"voice.name" must be one of F1/,
+      ],
       ["escape", { ...VALID, model: "../x.iki" }, /"model"/],
       ["nomodel", { ...VALID, model: "other.iki" }, /isn't a file/],
       ["longname", { ...VALID, name: "x".repeat(65) }, /"name"/],

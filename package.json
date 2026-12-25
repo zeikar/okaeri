@@ -17,8 +17,7 @@
     "test:e2e": "electron-vite build && playwright test",
     "eval": "TZ=Asia/Seoul vitest run -c vitest.eval.config.ts",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "tts": "uvx --python 3.12 --from 'mlx-audio[server]==0.6.9' mlx_audio.server --host 127.0.0.1 --port 8000 --allowed-origins app://okaeri --log-dir /tmp/okaeri-tts"
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@charivo/core": "^0.46.0",
@@ -41,6 +40,8 @@
     "eslint": "^9",
     "eslint-plugin-react-hooks": "^5.2.0",
     "jsdom": "^24.1.3",
+    "onnxruntime-common": "1.31.1",
+    "onnxruntime-node": "1.31.1",
     "prettier": "3.6.2",
     "react": "19.1.0",
     "react-dom": "19.1.0",

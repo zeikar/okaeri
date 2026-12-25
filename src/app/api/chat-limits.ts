@@ -105,9 +105,3 @@ export const CHAT_OPENAI_MODEL = "gpt-5.6-terra";
  * real bound.
  */
 export const CLIENT_LLM_TIMEOUT_MS = 180_000;
-
-/**
- * The TTS route's bound on a speaking style: one short phrase, so a longer one
- * is not from this app.
- */
-export const TTS_INSTRUCTIONS_MAX_CHARS = 300;

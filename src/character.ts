@@ -7,13 +7,12 @@ import { basename, join } from "node:path";
 
 import type { Character } from "@charivo/core";
 
-import {
-  SYSTEM_MESSAGE_RESERVE_CHARS,
-  TTS_INSTRUCTIONS_MAX_CHARS,
-} from "./app/api/chat-limits";
+import { SYSTEM_MESSAGE_RESERVE_CHARS } from "./app/api/chat-limits";
 import { host } from "./server/host";
+import { VOICES } from "./server/voice-text";
 
 export const DEFAULT_CHARACTER = "stella";
+const DEFAULT_VOICE = "F1";
 
 export interface CharacterConfig {
   /** The language she speaks by default (BCP 47), for the page's `lang`. */
@@ -23,11 +22,8 @@ export interface CharacterConfig {
    * characterId, so a character edited in place keeps what it remembers.
    */
   character: Character;
-  /**
-   * The local voice (`pnpm tts`) and the language it speaks, by the names
-   * Qwen3-TTS CustomVoice knows them under; its model card lists them.
-   */
-  localVoice: { voice: string; language: string };
+  /** Which of the model's voices is hers (src/server/voice.ts). */
+  voiceName: string;
   /** The model file's path on disk; `/api/character/model` serves it. */
   modelPath: string;
   /** Her room, drawn behind her; the page shows the sky alone without one. */
@@ -63,11 +59,10 @@ const KEYS = new Set([
   "description",
   "personality",
   "voice",
-  "localVoice",
   "model",
   "background",
 ]);
-const VOICE_KEYS = new Set(["rate", "pitch", "volume", "instructions"]);
+const VOICE_KEYS = new Set(["name", "rate", "pitch", "volume"]);
 /** Short enough for the screens' lines and the system message's headroom. */
 const MAX_NAME_CHARS = 64;
 /** What Charivo writes around the persona takes the rest of the share. */
@@ -152,6 +147,7 @@ function readCharacter(dir: string, id: string): CharacterConfig {
   }
 
   let voice: Character["voice"];
+  let voiceName = DEFAULT_VOICE;
   if (raw.voice !== undefined) {
     if (!isObject(raw.voice)) fail('"voice" must be an object');
     const v = raw.voice as Record<string, unknown>;
@@ -169,39 +165,18 @@ function readCharacter(dir: string, id: string): CharacterConfig {
     if (typeof v.volume === "number" && v.volume > 1) {
       fail('"voice.volume" must be at most 1');
     }
-    const instructions = optionalText(
-      v.instructions,
-      "voice.instructions",
-      fail,
-    );
-    if ((instructions ?? "").length > TTS_INSTRUCTIONS_MAX_CHARS) {
-      fail(
-        `"voice.instructions" must be at most ${TTS_INSTRUCTIONS_MAX_CHARS} characters`,
-      );
+    voiceName = optionalText(v.name, "voice.name", fail) ?? DEFAULT_VOICE;
+    if (!Object.hasOwn(VOICES, voiceName)) {
+      fail(`"voice.name" must be one of ${Object.keys(VOICES).join(", ")}`);
     }
     // No voiceId: the Web Speech player matches it against the browser's
-    // voice names, which differ per browser and OS, and the local voice is
-    // `localVoice`.
+    // voice names, which differ per browser and OS, and her own is
+    // `voiceName`.
     voice = {
       rate: v.rate as number | undefined,
       pitch: v.pitch as number | undefined,
       volume: v.volume as number | undefined,
-      instructions,
     };
-  }
-
-  if (!isObject(raw.localVoice)) {
-    fail('"localVoice" must be an object with "voice" and "language"');
-  }
-  const local = raw.localVoice as Record<string, unknown>;
-  const localVoice = {
-    voice: text(local.voice),
-    language: text(local.language),
-  };
-  if (!localVoice.voice || !localVoice.language) {
-    fail(
-      '"localVoice.voice" and "localVoice.language" must be non-empty strings',
-    );
   }
 
   const modelPath = fileInFolder(folder, raw.model, "model", fail);
@@ -245,7 +220,7 @@ function readCharacter(dir: string, id: string): CharacterConfig {
   return {
     language,
     character: { id, name, description, personality, voice },
-    localVoice,
+    voiceName,
     modelPath,
     background,
   };

@@ -23,6 +23,24 @@ extraResources:
     filter:
       - vision_wasm_internal.js
       - vision_wasm_internal.wasm
+  # What her voice runs on (src/server/voice-worker.ts), for this Mac alone and
+  # without the second copy of its library.
+  - from: node_modules/onnxruntime-node
+    to: node_modules/onnxruntime-node
+    filter:
+      - package.json
+      - dist/*.js
+      - bin/napi-v6/darwin/arm64/onnxruntime_binding.node
+      - bin/napi-v6/darwin/arm64/libonnxruntime.1.dylib
+  - from: node_modules/onnxruntime-common
+    to: node_modules/onnxruntime-common
+    filter:
+      - package.json
+      - dist/cjs/**/*.js
+      - dist/cjs/package.json
+  # The licenses of what is copied or built on, which ask to go with it.
+  - from: licenses
+    to: licenses
   # The font's license asks to go with each copy of it.
   - from: node_modules/@fontsource/hahmlet/LICENSE
     to: licenses/hahmlet.txt

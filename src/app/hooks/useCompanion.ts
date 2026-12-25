@@ -15,7 +15,6 @@ import {
   type GazeCoordinates,
   type RenderManager,
 } from "@charivo/core";
-import { createTTSManager } from "@charivo/tts";
 
 import { CLIENT_LLM_TIMEOUT_MS, MAX_HISTORY_TURNS } from "../api/chat-limits";
 import {
@@ -30,7 +29,7 @@ import {
   reportMoment,
   reportSettled,
 } from "../lib/server-reports";
-import { loadTTSPlayer } from "../lib/tts-player";
+import { loadVoice } from "../lib/voice";
 import { useCamera, type CameraStatus } from "./useCamera";
 
 export type CompanionStatus = "loading" | "idle" | "thinking" | "speaking";
@@ -150,19 +149,19 @@ export function useCompanion({
       }
     };
 
-    const ttsTrial = new AbortController();
+    const voiceLoading = new AbortController();
 
     const setup = async () => {
       try {
-        // Started first, because trying the local voice can take as long as
+        // Started first, because trying her voice can take as long as
         // loading its model. Awaited below; a failure before that must not
         // also surface as an unhandled rejection.
         // The page's `lang` is hers (main.tsx).
-        const ttsPlayerReady = loadTTSPlayer(
-          ttsTrial.signal,
+        const voiceReady = loadVoice(
+          voiceLoading.signal,
           document.documentElement.lang,
         );
-        ttsPlayerReady.catch(() => {});
+        voiceReady.catch(() => {});
 
         // Loaded on the client only: the Iki renderer reaches for browser
         // globals as its module loads.
@@ -202,7 +201,7 @@ export function useCompanion({
         );
         const brain = createCascadeBrain(llm);
 
-        const ttsPlayer = await ttsPlayerReady;
+        const tts = await voiceReady;
         if (disposed) {
           await destroyOrphanRenderManager();
           return;
@@ -211,7 +210,6 @@ export function useCompanion({
         // No await from here to the ready flag: once Charivo exists the
         // cleanup owns every manager through charivo.dispose(), and nothing
         // in between can be left half-built by a cleanup that runs mid-way.
-        const tts = createTTSManager(ttsPlayer);
         const instance = createCharivo({
           renderer: renderManager,
           brain,
@@ -257,7 +255,7 @@ export function useCompanion({
 
     return () => {
       disposed = true;
-      ttsTrial.abort();
+      voiceLoading.abort();
       stageRef.current = null;
       enteringRef.current = false;
       enteredRef.current = false;

@@ -42,8 +42,8 @@ function launch(): Promise<ElectronApplication> {
 }
 
 /**
- * Keeps her from being heard: Web Speech speaks through the OS, past
- * `--mute-audio`, and a `pnpm tts` left running would be her voice.
+ * Keeps her from being heard, as Web Speech speaks through the OS, past
+ * `--mute-audio`, and from downloading her own voice.
  */
 function silenceHer(): void {
   const { fetch } = window;
