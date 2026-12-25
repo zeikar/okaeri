@@ -133,10 +133,8 @@ the machine on its own (analytics, CDN fetches).
   `autoUpdater` (Squirrel.Mac) installs only an update that meets the running
   app's signing requirement. A self-signed certificate gives every release the
   same one, so neither an Apple account nor an updater library is needed; ad
-  hoc, each build is another app. The keychain is stricter: without an Apple
-  team it ties the saved key to the very build, so macOS asks again after each
-  update. The restart is the user's to choose, since it ends the visit. Only a
-  release build has a feed to check.
+  hoc, each build is another app. The restart is the user's to choose, since
+  it ends the visit. Only a release build has a feed to check.
 - **Local only.** Main serves her page, its assets and `/api/*` on a scheme of
   its own, `app://okaeri`, so no port is open for another program or a web page
   to reach. The boundary is then the window, not the caller: it loads her page
@@ -148,8 +146,10 @@ the machine on its own (analytics, CDN fetches).
   beside it for a local build, `.data/` (gitignored) from source, so dev never
   opens the installed app's memory. The database is there, with its schema
   version in `user_version`, and
-  `settings.json`, with the OpenAI key encrypted through the system's keychain
-  (`safeStorage`). The page learns only that a key is saved.
+  `settings.json`, with the OpenAI key as plain text in a file only the user can
+  read. The keychain would keep it from the user's other programs, but without
+  an Apple team it ties an item to the very build, so macOS would ask for the
+  password after each update. The page learns only that a key is saved.
 - **One visit at a time.** There is one window, and one instance: a second
   launch shows the first one's window, since two would share a database. A
   visit is one page's time with her. The page makes an id when it loads, and

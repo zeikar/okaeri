@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { app, BrowserWindow, Menu, safeStorage, session, Tray } from "electron";
+import { app, BrowserWindow, Menu, session, Tray } from "electron";
 
 import trayIcon from "../../resources/trayTemplate.png?asset";
 import { endCurrentVisit } from "../server/app";
@@ -40,19 +40,11 @@ setHost({
 
 registerScheme();
 
-/**
- * Reads what Settings saved and has the host go by it. After `ready`:
- * `safeStorage` can't decrypt before.
- */
+/** Reads what Settings saved and has the host go by it. */
 async function applySettings(): Promise<void> {
-  const settings = await createSettingsStore({
-    file: join(app.getPath("userData"), "settings.json"),
-    cipher: {
-      encrypt: (text) => safeStorage.encryptStringAsync(text),
-      decrypt: async (encrypted) =>
-        (await safeStorage.decryptStringAsync(encrypted)).result,
-    },
-  });
+  const settings = await createSettingsStore(
+    join(app.getPath("userData"), "settings.json"),
+  );
   const env = settingsEnv(settings.stored, host().env());
   setHost({ ...host(), env: () => env, settings, restart });
 }

@@ -29,19 +29,11 @@ import {
   settingsEnv,
   SettingsError,
   settingsView,
-  type Cipher,
 } from "./settings";
 
 const KEY = "sk-plain-as-day";
-/** Undone by itself, and nothing like the text it is given. */
-const reversed = (text: string) => [...text].reverse().join("");
-const cipher: Cipher = {
-  encrypt: async (text) => Buffer.from(reversed(text)),
-  decrypt: async (encrypted) => reversed(encrypted.toString()),
-};
-const refusing = async () => {
-  throw new Error(`no keychain for ${KEY}`);
-};
+/** As 0.1.1 stored it, encrypted by the keychain. */
+const OLD_KEY = `{"llm": {"provider": "openai", "encryptedKey": "djEw"}, "character": "okaeri"}`;
 
 const OPENAI = { provider: "openai", apiKey: KEY };
 const LOCAL = {
@@ -65,8 +57,7 @@ const draft = (llm?: unknown, rest = {}) => ({
 
 let dir: string;
 let file: string;
-const open = (over: Partial<Cipher> = {}) =>
-  createSettingsStore({ file, cipher: { ...cipher, ...over } });
+const open = () => createSettingsStore(file);
 /** What is stored after a save and the restart that follows it. */
 const saved = async (next: Record<string, unknown>) => {
   await (await open()).save(next);
@@ -101,11 +92,8 @@ describe("the settings file", () => {
     expect(readdirSync(dir)).toEqual(["settings.json"]);
   });
 
-  it("never holds the key in the clear", async () => {
+  it("gives back the key", async () => {
     expect((await saved(draft(OPENAI))).llm).toEqual(OPENAI);
-    const written = readFileSync(file, "utf8");
-    expect(written).not.toContain(KEY);
-    expect(written).not.toContain(Buffer.from(KEY).toString("base64"));
   });
 
   it("is left as it was by a write that fails", async () => {
@@ -117,16 +105,6 @@ describe("the settings file", () => {
     await expect(store.save(draft(OPENAI))).rejects.toBe(failure);
     expect(readFileSync(file, "utf8")).toBe(before);
     expect(readdirSync(dir)).toEqual(["settings.json"]);
-  });
-
-  it("isn't written when the key can't be encrypted", async () => {
-    const store = await open({ encrypt: refusing });
-    await expect(store.save(draft(OPENAI))).rejects.toThrow(
-      new SettingsError(
-        "The key couldn't be encrypted on this computer, so nothing was saved.",
-      ),
-    );
-    expect(readdirSync(dir)).toEqual([]);
   });
 });
 
@@ -184,8 +162,9 @@ describe("saving", () => {
   });
 
   it("asks for the model again when the stored one can't be read", async () => {
-    await saved(draft(OPENAI));
-    const store = await open({ decrypt: refusing });
+    writeFileSync(file, OLD_KEY);
+    const store = await open();
+    expect(store.stored).toEqual({ llm: "unreadable", character: "okaeri" });
     // Written without it, the next start would go by the environment.
     await expect(store.save(draft())).rejects.toThrow("Choose");
     await expect(store.save(draft({ provider: "openai" }))).rejects.toThrow(
@@ -235,12 +214,9 @@ describe("settingsEnv", () => {
   ])(
     "never falls back to %s when the stored key can't be read",
     async (_, env) => {
-      await openAfter(draft(OPENAI));
-      const { stored } = await open({ decrypt: refusing });
+      writeFileSync(file, OLD_KEY);
+      const { stored } = await open();
       expect(readLLMConfig(settingsEnv(stored, env)).ok).toBe(false);
-      expect(logged).toHaveBeenCalledWith(
-        "Failed to decrypt the OpenAI key: Error",
-      );
 
       writeFileSync(file, `{"llm": ${KEY}`);
       const corrupt = await open();

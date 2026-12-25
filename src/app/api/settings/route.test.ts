@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -32,13 +32,7 @@ describe("POST /api/settings", () => {
   let dir: string;
   /** Starts her on what is in the folder. */
   const start = async () => {
-    const settings = await createSettingsStore({
-      file: join(dir, "settings.json"),
-      cipher: {
-        encrypt: async (text) => Buffer.from([...text].reverse().join("")),
-        decrypt: async (bytes) => [...bytes.toString()].reverse().join(""),
-      },
-    });
+    const settings = await createSettingsStore(join(dir, "settings.json"));
     const env = settingsEnv(settings.stored, {});
     setHost({ ...defaults, env: () => env, settings, restart });
   };
@@ -123,10 +117,5 @@ describe("POST /api/settings", () => {
   it("isn't there without a store", async () => {
     setHost(defaults);
     expect((await post({ op: "read" })).status).toBe(404);
-  });
-
-  it("writes the key encrypted", async () => {
-    await post({ ...SAVE, llm: { provider: "openai", apiKey: KEY } });
-    expect(readFileSync(join(dir, "settings.json"), "utf8")).not.toContain(KEY);
   });
 });

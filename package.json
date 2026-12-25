@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
-    "build:mac": "electron-vite build && electron-builder --mac dir -c.appId=dev.zeikar.okaeri.dev -c.productName='okaeri dev' -c.extraMetadata.productName='okaeri dev'",
+    "build:mac": "electron-vite build && electron-builder --mac dir -c.mac.icon=build/icon-dev.png -c.appId=dev.zeikar.okaeri.dev -c.productName='okaeri dev' -c.extraMetadata.productName='okaeri dev'",
     "start": "electron-vite preview",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",

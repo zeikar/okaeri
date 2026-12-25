@@ -71,10 +71,7 @@ xattr -dr com.apple.quarantine /Applications/okaeri.app
 ```
 
 She asks GitHub for a newer version when she starts and every six hours, and
-downloads it. "Restart to update" then shows beside Settings. With an OpenAI
-key saved, macOS asks after each update whether okaeri may use your keychain:
-enter your login password and choose "Always Allow". Refused, she asks for the
-key again.
+downloads it. "Restart to update" then shows beside Settings.
 
 Closing the window ends the conversation and leaves her in the menu bar, where
 she finishes remembering it. "Quit okaeri" there stops her at once, and what
@@ -98,7 +95,8 @@ needs `uv`), and one of macOS's own voices otherwise.
 
 Your conversations and her memory are kept in
 `~/Library/Application Support/okaeri/okaeri.db`. Your settings are in
-`settings.json` beside it, the OpenAI key encrypted.
+`settings.json` beside it, with the OpenAI key as plain text: only your account
+can read the file, but any program you run can too, as with a key in `.zshrc`.
 
 ### From the browser version
 

@@ -1,7 +1,9 @@
 /**
- * What the user chose in Settings: one JSON file, the OpenAI key in it
- * encrypted. It is read once, at startup, and mapped onto the environment
- * variables' names, so what reads those keeps its own checks. Server-only.
+ * What the user chose in Settings: one JSON file, only the user's to read,
+ * with the OpenAI key in it as it is: the keychain would ask for the user's
+ * password after every update (docs/design.md 3). It is read once, at startup,
+ * and mapped onto the environment variables' names, so what reads those keeps
+ * its own checks. Server-only.
  */
 import { randomUUID } from "node:crypto";
 import { readdirSync } from "node:fs";
@@ -29,25 +31,13 @@ type LocalServer = {
   contextTokens: string;
 };
 
-/** What is stored; a group never saved is absent. */
+/** What is stored, and the file as it is; a group never saved is absent. */
 export type Settings = {
-  /** `unreadable`: saved, but the file or the key in it can't be read. */
+  /** `unreadable`, never in the file: saved, but it can't be read. */
   llm?: { provider: "openai"; apiKey: string } | LocalServer | "unreadable";
   character?: string;
   /** Empty for none. */
   location?: string;
-};
-
-type SettingsFile = {
-  llm?: { provider: "openai"; encryptedKey: string } | LocalServer;
-  character?: string;
-  location?: string;
-};
-
-/** What encrypts the key: Electron's `safeStorage`, which only main has. */
-export type Cipher = {
-  encrypt(text: string): Promise<Buffer>;
-  decrypt(encrypted: Buffer): Promise<string>;
 };
 
 export type SettingsStore = {
@@ -62,28 +52,25 @@ export class SettingsError extends Error {
   override name = "SettingsError";
 }
 
-export async function createSettingsStore({
-  file,
-  cipher,
-}: {
-  file: string;
-  cipher: Cipher;
-}): Promise<SettingsStore> {
-  const stored = await readSettings(file, cipher);
+export async function createSettingsStore(
+  file: string,
+): Promise<SettingsStore> {
+  const stored = await readSettings(file);
   return {
     stored,
-    save: async (draft) =>
-      writeSettings(file, await encrypted(check(draft, stored), cipher)),
+    save: async (draft) => writeSettings(file, check(draft, stored)),
   };
 }
 
-async function readSettings(file: string, cipher: Cipher): Promise<Settings> {
+async function readSettings(file: string): Promise<Settings> {
   try {
-    const { llm, ...rest } = JSON.parse(
-      await readFile(file, "utf8"),
-    ) as SettingsFile;
-    if (llm?.provider !== "openai") return { llm, ...rest };
-    return { llm: await decrypted(llm.encryptedKey, cipher), ...rest };
+    const settings = JSON.parse(await readFile(file, "utf8")) as Settings;
+    const { llm } = settings;
+    // Up to 0.1.1 the key was stored encrypted, under another name.
+    if (typeof llm === "object" && llm.provider === "openai" && !llm.apiKey) {
+      return { ...settings, llm: "unreadable" };
+    }
+    return settings;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
     console.error(`Failed to read the settings: ${errorKind(error)}`);
@@ -91,40 +78,8 @@ async function readSettings(file: string, cipher: Cipher): Promise<Settings> {
   }
 }
 
-async function decrypted(
-  encryptedKey: string,
-  cipher: Cipher,
-): Promise<Settings["llm"]> {
-  try {
-    const apiKey = await cipher.decrypt(Buffer.from(encryptedKey, "base64"));
-    return { provider: "openai", apiKey };
-  } catch (error) {
-    console.error(`Failed to decrypt the OpenAI key: ${errorKind(error)}`);
-    return "unreadable";
-  }
-}
-
-async function encrypted(
-  { llm, ...rest }: Settings & { llm?: Exclude<Settings["llm"], "unreadable"> },
-  cipher: Cipher,
-): Promise<SettingsFile> {
-  if (llm?.provider !== "openai") return { llm, ...rest };
-  try {
-    const key = await cipher.encrypt(llm.apiKey);
-    return {
-      llm: { provider: "openai", encryptedKey: key.toString("base64") },
-      ...rest,
-    };
-  } catch (error) {
-    console.error(`Failed to encrypt the OpenAI key: ${errorKind(error)}`);
-    throw new SettingsError(
-      "The key couldn't be encrypted on this computer, so nothing was saved.",
-    );
-  }
-}
-
 /** Whole or not at all: a file cut short would lose her model. */
-async function writeSettings(file: string, next: SettingsFile): Promise<void> {
+async function writeSettings(file: string, next: Settings): Promise<void> {
   const temporary = `${file}.${randomUUID()}.tmp`;
   try {
     await writeFile(temporary, JSON.stringify(next, null, 2), { mode: 0o600 });
@@ -176,7 +131,7 @@ function checkLLM(draft: unknown, stored: Settings["llm"]) {
       "The base URL is a web address, such as http://127.0.0.1:11434/v1.",
     );
   }
-  // It is stored in the clear and shown again in the sheet.
+  // It is shown again in the sheet.
   if (url.username || url.password) {
     throw new SettingsError(
       "The base URL can't have a user name or password in it.",
