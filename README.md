@@ -47,8 +47,7 @@ where you are too, and she knows the weather.
 
 ## Run
 
-For Macs with Apple silicon. There is no release yet, so for now run her from
-source (see [Develop](#develop)); once there is one, this installs it.
+For Macs with Apple silicon.
 
 1. If you have talked to her in the browser version,
    [bring her memory over](#from-the-browser-version) first, before the app is
