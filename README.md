@@ -181,7 +181,7 @@ repository secrets: `OKAERI_SIGN_P12` (the `.p12` in base64),
 `okaeri release signing`. Keep the `.p12` and its password somewhere safe: an
 app signed with one certificate never updates to a release signed with another.
 
-`pnpm eval` plays the evaluation sets, 28 scenarios for each character, in
+`pnpm eval` plays the evaluation sets, 29 scenarios for each character, in
 the language she speaks: Stella's in English
 ([eval/stella.ts](./eval/stella.ts)) and Kaeri's in Korean
 ([eval/kaeri.ts](./eval/kaeri.ts)). It plays them against the configured

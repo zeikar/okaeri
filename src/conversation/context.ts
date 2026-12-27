@@ -58,6 +58,8 @@ const SHORT_GAP_MS = 3 * 60 * 60_000;
 /** Local hours when it is late for the user. */
 const LATE_FROM = 22;
 const LATE_UNTIL = 6;
+/** Later than this they may as well have just got up. */
+const STILL_UP_UNTIL = 4;
 /** A line in a list costs its date and markup beyond its text. */
 const ITEM_OVERHEAD_TOKENS = 8;
 
@@ -73,6 +75,8 @@ export async function buildContext(
     raiseThreadId?: string | null;
     /** The weather where the user is, when it is known. */
     weather?: Weather | null;
+    /** The user is answering in a conversation that has begun. */
+    underway?: boolean;
   },
   budgets: ContextBudgets,
 ): Promise<BuiltContext> {
@@ -158,6 +162,7 @@ export async function buildContext(
   }
 
   let situationText = situation(db, scope, wording, now, deps.weather ?? null);
+  if (deps.underway) situationText += `\n${wording.underway}`;
   if (raise) {
     situationText += ["", wording.bringUp, threadLine(raise, wording)].join(
       "\n",
@@ -186,10 +191,15 @@ function situation(
   weather: Weather | null,
 ): string {
   const hour = new Date(now).getHours();
-  const late = hour >= LATE_FROM || hour < LATE_UNTIL;
+  const timeNote =
+    hour < STILL_UP_UNTIL
+      ? wording.smallHours
+      : hour >= LATE_FROM || hour < LATE_UNTIL
+        ? wording.late
+        : wording.notLate;
   const lines = [
     wording.now,
-    wording.localTime(formatLocalTime(now)) + (late ? wording.late : ""),
+    wording.localTime(formatLocalTime(now)) + timeNote,
   ];
   if (weather) lines.push(wording.weather(weather));
   const row = db

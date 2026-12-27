@@ -53,6 +53,7 @@ export async function turnPrompt(
         now: app.now(),
         raiseThreadId,
         weather: await app.weather?.current(),
+        underway: input.type === "user" && app.conversations.underway(),
       },
       contextBudgets(contextTokens),
     );

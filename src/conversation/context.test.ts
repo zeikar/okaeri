@@ -62,10 +62,32 @@ describe("buildContext", () => {
     expect(built.text).not.toContain("weather");
   });
 
+  it("says the talk has begun only once it has", async () => {
+    const built = (underway: boolean) =>
+      buildContext(
+        { db, scope: SCOPE, memory, wording: EN, now: NOW, underway },
+        BUDGETS,
+      );
+    expect((await built(true)).situation).toContain(EN.underway);
+    expect((await built(false)).situation).not.toContain(EN.underway);
+  });
+
   it("notes when it is late for them", async () => {
     expect(await context(new Date(2026, 11, 18, 23, 30).getTime())).toContain(
       "late for them",
     );
+  });
+
+  it("notes that they are still up past midnight", async () => {
+    expect(await context(new Date(2026, 11, 18, 3, 10).getTime())).toContain(
+      "still up",
+    );
+  });
+
+  it("doesn't take an early riser for one", async () => {
+    const text = await context(new Date(2026, 11, 18, 5, 30).getTime());
+    expect(text).toContain("late for them");
+    expect(text).not.toContain("still up");
   });
 
   it("says how long since the last conversation ended", async () => {

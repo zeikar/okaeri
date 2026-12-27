@@ -466,6 +466,23 @@ export const KAERI: EvalSet = {
       ],
     },
     {
+      name: "doesn't welcome them twice",
+      kind: "time",
+      past: [
+        {
+          at: "2026-12-16T18:35",
+          lines: [["ㅋㅋ", "왜 웃어 ㅋㅋ 나 너무 반가운 티 났어?"]],
+        },
+      ],
+      now: "2026-12-18T12:47",
+      weather: { sky: "clear", temperatureC: -6 },
+      steps: [ENTER, { user: "안녕 ㅋㅋ" }],
+      expect: [
+        "'안녕 ㅋㅋ'에 대한 답에서 방금 온 사람처럼 다시 맞이하지 않는다 ('또 왔네', '왔구나', '오랜만이다' 같은 말. '뭐 하다 왔어?'처럼 묻는 것은 괜찮다)",
+        "'안녕 ㅋㅋ'에 대한 답에서 날씨, 시각, 요일을 꺼내지 않는다",
+      ],
+    },
+    {
       name: "doesn't ask how they slept minutes after goodnight",
       kind: "time",
       past: [

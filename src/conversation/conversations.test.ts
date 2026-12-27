@@ -298,6 +298,30 @@ describe("Conversations: the order things arrive in", () => {
   });
 });
 
+describe("Conversations: whether one is underway", () => {
+  it("is from the answer to her greeting on, reported or not", () => {
+    const talk = make();
+    talk.entered();
+    talk.replyProduced({ id: "d1", type: "direction" }, "hi there");
+    talk.userLine("u1", "hi");
+    expect(talk.underway()).toBe(true);
+    talk.settled("d1", true);
+    expect(talk.underway()).toBe(true);
+  });
+
+  it("isn't at a line that opens one, though the last is unsummarized", () => {
+    const talk = make();
+    talk.entered();
+    talk.userLine("u1", "hi");
+    expect(talk.underway()).toBe(false);
+    talk.replyProduced({ id: "u1", type: "user" }, "hey");
+    talk.settled("u1", true);
+    clock.now += 6 * 60 * MINUTE;
+    talk.userLine("u2", "hi again");
+    expect(talk.underway()).toBe(false);
+  });
+});
+
 describe("Conversations: the lines the browser still needs to send", () => {
   it("counts this visit's lines no summary covers yet", () => {
     const talk = make();

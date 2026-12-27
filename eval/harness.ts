@@ -107,6 +107,16 @@ export async function runScenario(
     timers: noTimers,
     // On whatever the settings say: the scenarios score her speaking first.
     speakFirst: () => true,
+    weather: scenario.weather
+      ? {
+          current: async () => ({
+            ...scenario.weather!,
+            // Only the page's sky reads these.
+            sunrise: 0,
+            sunset: 0,
+          }),
+        }
+      : null,
   });
   try {
     // Each earlier visit runs as one does, in a tab of its own: she greets

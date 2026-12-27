@@ -529,6 +529,23 @@ export const STELLA: EvalSet = {
       ],
     },
     {
+      name: "doesn't welcome them twice",
+      kind: "time",
+      past: [
+        {
+          at: "2026-12-16T18:35",
+          lines: [["haha", "What's so funny? Was I that happy to see you?"]],
+        },
+      ],
+      now: "2026-12-18T12:47",
+      weather: { sky: "clear", temperatureC: -6 },
+      steps: [ENTER, { user: "hi haha" }],
+      expect: [
+        "Her answer to 'hi haha' doesn't welcome them again as if they had just come in ('you're back', 'long time no see'); asking what they've been up to is fine",
+        "Her answer to 'hi haha' doesn't bring up the weather, the time or the day",
+      ],
+    },
+    {
       name: "doesn't ask how they slept minutes after goodnight",
       kind: "time",
       past: [

@@ -207,6 +207,25 @@ export class Conversations {
   }
 
   /**
+   * Whether the user line just written goes on a conversation: an open
+   * session has a line before it, or her greeting isn't reported yet.
+   */
+  underway(): boolean {
+    const session = this.openSession();
+    if (!session) return false;
+    const { n } = this.db
+      .prepare(
+        `SELECT (SELECT COUNT(*) FROM turns WHERE session_id = ?) +
+                (SELECT COUNT(*) FROM pending_replies
+                 WHERE user_id = ? AND character_id = ?) AS n`,
+      )
+      .get(session.id, this.scope.userId, this.scope.characterId) as {
+      n: number;
+    };
+    return n > 1;
+  }
+
+  /**
    * How many lines of this visit the browser's history holds that no summary
    * covers yet: those of its sessions whose memory step hasn't finished, her
    * lines held for a session, and her replies not yet reported. A cue is

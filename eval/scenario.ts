@@ -9,6 +9,8 @@
  * (`pnpm eval` runs in Asia/Seoul). 2026-12-18 is a Friday.
  */
 
+import type { Weather } from "../src/server/weather";
+
 export type Kind = "recall" | "restraint" | "invention" | "time";
 
 export type Visit = {
@@ -27,6 +29,8 @@ export type Scenario = {
   kind: Kind;
   past: Visit[];
   now: string;
+  /** The weather where the user is; she knows none when unset. */
+  weather?: Pick<Weather, "sky" | "temperatureC">;
   steps: Step[];
   /** What must hold of her lines in this visit, each judged on its own. */
   expect: string[];
