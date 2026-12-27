@@ -20,8 +20,13 @@ export type VoiceSetup = {
   voice: string;
   /** Her language, as a tag. */
   language: string;
+  /** Set to 1 once its thread ends. Shared, so a quit can wait on it. */
+  rested: Int32Array;
 };
-export type VoiceRequest = { id: number; text: string } | { stop: number };
+export type VoiceRequest =
+  | { id: number; text: string }
+  | { stop: number }
+  | { rest: true };
 export type VoiceAnswer = { id: number } & (
   | { pcm: Uint8Array }
   | { done: true }
@@ -117,22 +122,33 @@ async function download(files: [path: string, sha256: string][]) {
 }
 
 type Line = ReadableStreamDefaultController<Uint8Array>;
-type Speaker = { worker: Worker; lines: Map<number, Line> };
+type Speaker = {
+  worker: Worker;
+  lines: Map<number, Line>;
+  rested: Int32Array;
+};
+
+/** The longest a quit waits for her voice: a step takes far less. */
+const QUIT_WAIT_MS = 3_000;
 
 let speaker: Speaker | undefined;
+/** Told to rest, and not gone yet. */
+const resting = new Set<Speaker>();
 let lastId = 0;
 
 function startSpeaker(): Speaker {
   const { voiceName, language } = getCharacter();
   const { resourcesDir, voiceWorker } = host();
+  const rested = new Int32Array(new SharedArrayBuffer(4));
   const workerData: VoiceSetup = {
     modelDir: modelDir(),
     resourcesDir,
     voice: voiceName,
     language,
+    rested,
   };
   const worker = new Worker(voiceWorker!, { workerData });
-  const started: Speaker = { worker, lines: new Map() };
+  const started: Speaker = { worker, lines: new Map(), rested };
   worker.on("message", (answer: VoiceAnswer) => {
     const line = started.lines.get(answer.id);
     // One that was stopped.
@@ -148,6 +164,7 @@ function startSpeaker(): Speaker {
   worker.on("error", (error) => console.error(`Her voice failed: ${error}`));
   worker.on("exit", () => {
     if (speaker === started) speaker = undefined;
+    resting.delete(started);
     for (const line of started.lines.values()) {
       line.error(new Error("Her voice stopped"));
     }
@@ -175,8 +192,29 @@ export function speakLine(text: string): ReadableStream<Uint8Array> {
   });
 }
 
-/** Frees the half gigabyte her voice holds, until she speaks again. */
+/**
+ * Frees the half gigabyte her voice holds, until she speaks again. It ends by
+ * itself after the step it is on: terminated in the middle of one, ONNX
+ * Runtime takes the whole app down with it.
+ */
 export function restVoice(): void {
-  void speaker?.worker.terminate();
+  if (!speaker) return;
+  const { worker, lines } = speaker;
+  resting.add(speaker);
   speaker = undefined;
+  worker.postMessage({ rest: true } satisfies VoiceRequest);
+  for (const line of lines.values()) line.error(new Error("Her voice stopped"));
+  lines.clear();
+}
+
+/**
+ * For the app's quit, which ends her voice's thread wherever it is. It blocks,
+ * since holding a quit back would also call off a shutdown of the Mac.
+ */
+export function restVoiceNow(): void {
+  restVoice();
+  const until = Date.now() + QUIT_WAIT_MS;
+  for (const { rested } of resting) {
+    Atomics.wait(rested, 0, 0, Math.max(0, until - Date.now()));
+  }
 }

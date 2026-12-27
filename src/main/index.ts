@@ -9,7 +9,7 @@ import { errorKind } from "../server/error-kind";
 import { host, setHost } from "../server/host";
 import voiceWorker from "../server/voice-worker?modulePath";
 import { createSettingsStore, settingsEnv } from "../server/settings";
-import { restVoice } from "../server/voice";
+import { restVoice, restVoiceNow } from "../server/voice";
 import { handleScheme, registerScheme } from "./protocol";
 import { isCameraAlone, isOwnPage, PAGE_URL } from "./renderer-trust";
 import { watchForUpdates } from "./updates";
@@ -143,6 +143,7 @@ function guardPermissions(): void {
 app.on("window-all-closed", () => {});
 // A memory step in progress isn't waited for; the next entry retries it.
 app.on("before-quit", leave);
+app.on("will-quit", restVoiceNow);
 
 void app.whenReady().then(async () => {
   await applySettings();

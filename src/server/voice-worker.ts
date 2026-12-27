@@ -26,14 +26,29 @@ const FRAME_SIZE = 24 * 6;
 const STEPS = 8;
 const SPEED = 1.05;
 const PAUSE_SECONDS = 0.3;
+/**
+ * By default one for each fast core, which wait for each other at every
+ * operation: on a busy Mac a piece then took three times as long at worst, and
+ * a line could break off. Two were as fast on a quieter one.
+ */
+const THREADS = 2;
 
 const {
   modelDir,
   resourcesDir,
   voice,
   language: tag,
+  rested,
 } = workerData as VoiceSetup;
 const language = voiceLanguage(tag);
+
+// First, so that one that fails to load says so too.
+// Nothing here may log: that goes through the main thread, which a quit blocks,
+// so the thread would not end.
+process.once("exit", () => {
+  Atomics.store(rested, 0, 1);
+  Atomics.notify(rested, 0);
+});
 
 // Shipped beside the app and not in it: its native library can't be loaded
 // from the archive.
@@ -44,7 +59,9 @@ const ort = createRequire(join(resourcesDir, "node_modules", "_"))(
 const readJson = (path: string) =>
   JSON.parse(readFileSync(join(modelDir, path), "utf8"));
 const model = (name: string) =>
-  ort.InferenceSession.create(join(modelDir, "onnx", `${name}.onnx`));
+  ort.InferenceSession.create(join(modelDir, "onnx", `${name}.onnx`), {
+    intraOpNumThreads: THREADS,
+  });
 const floats = (data: Float32Array | number[], dims: number[]) =>
   new ort.Tensor("float32", Float32Array.from(data), dims);
 const ones = (length: number) =>
@@ -78,6 +95,8 @@ const loading = load();
 loading.catch(() => {});
 
 const stopped = new Set<number>();
+let resting = false;
+const isStopped = (id: number) => resting || stopped.has(id);
 
 /** Normally distributed noise (Box-Muller), which the steps make speech of. */
 function noise(frames: number): Tensor {
@@ -96,6 +115,7 @@ async function synthesize(
   piece: string,
 ): Promise<Float32Array | null> {
   const m = await loading;
+  if (isStopped(id)) return null;
   const ids = textIds(piece, language, m.indexer);
   const text = {
     text_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [
@@ -111,7 +131,7 @@ async function synthesize(
   const frames = Math.ceil((seconds * SAMPLE_RATE) / SAMPLES_PER_FRAME);
   let latent = noise(frames);
   for (let step = 0; step < STEPS; step++) {
-    if (stopped.has(id)) return null;
+    if (isStopped(id)) return null;
     ({ denoised_latent: latent } = await m.estimator.run({
       noisy_latent: latent,
       text_emb,
@@ -162,5 +182,9 @@ async function speak(id: number, text: string): Promise<void> {
 let last = Promise.resolve();
 parentPort!.on("message", (request: VoiceRequest) => {
   if ("stop" in request) stopped.add(request.stop);
-  else last = last.then(() => speak(request.id, request.text));
+  else if ("rest" in request) {
+    resting = true;
+    // With nothing left to listen to, the thread ends, after any work it is on.
+    last = last.then(() => parentPort!.close());
+  } else last = last.then(() => speak(request.id, request.text));
 });

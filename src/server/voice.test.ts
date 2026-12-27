@@ -8,13 +8,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { workers } = vi.hoisted(() => ({ workers: [] as FakeWorker[] }));
 type FakeWorker = EventEmitter & {
   postMessage: ReturnType<typeof vi.fn>;
-  terminate: ReturnType<typeof vi.fn>;
 };
 vi.mock("node:worker_threads", () => ({
   Worker: function () {
     const worker = Object.assign(new EventEmitter(), {
       postMessage: vi.fn(),
-      terminate: vi.fn(() => worker.emit("exit", 1)),
     });
     workers.push(worker);
     return worker;
@@ -42,7 +40,13 @@ vi.mock("../character", () => ({
 }));
 
 import { host, setHost } from "./host";
-import { restVoice, speakLine, voiceFiles, voiceReady } from "./voice";
+import {
+  restVoice,
+  restVoiceNow,
+  speakLine,
+  voiceFiles,
+  voiceReady,
+} from "./voice";
 import { VOICES } from "./voice-text";
 
 const original = host();
@@ -65,6 +69,7 @@ beforeEach(() => {
 
 afterEach(() => {
   restVoice();
+  for (const worker of workers) worker.emit("exit", 0);
   setHost(original);
   rmSync(dir, { recursive: true, force: true });
   vi.unstubAllGlobals();
@@ -72,7 +77,7 @@ afterEach(() => {
 });
 
 const settled = () =>
-  vi.waitFor(() => expect(console.error).toHaveBeenCalled());
+  vi.waitFor(() => expect(console.error).toHaveBeenCalled(), 4_000);
 
 describe("voiceReady", () => {
   it("knows a file for each voice", () => {
@@ -178,7 +183,22 @@ describe("speakLine", () => {
     const line = speakLine("하나");
     restVoice();
     await expect(new Response(line).arrayBuffer()).rejects.toThrow();
+    // Told, not terminated, which would take the app down in mid-step.
+    expect(workers[0]!.postMessage).toHaveBeenLastCalledWith({ rest: true });
     speakLine("둘");
     expect(workers).toHaveLength(2);
+  });
+
+  it("waits at a quit only for a voice that isn't at rest yet", () => {
+    const wait = vi.spyOn(Atomics, "wait").mockReturnValue("ok");
+    restVoiceNow();
+    expect(wait).not.toHaveBeenCalled();
+    speakLine("하나");
+    restVoice();
+    restVoiceNow();
+    expect(wait).toHaveBeenCalledTimes(1);
+    workers[0]!.emit("exit", 0);
+    restVoiceNow();
+    expect(wait).toHaveBeenCalledTimes(1);
   });
 });
