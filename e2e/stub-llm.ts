@@ -9,7 +9,7 @@ import { text } from "node:stream/consumers";
 type Message = { role: string; content: string };
 type StubRequest = {
   path: string | undefined;
-  kind: "line" | "extractor" | "summary";
+  kind: "line" | "face" | "extractor" | "summary";
   messages: Message[];
 };
 
@@ -36,6 +36,7 @@ export async function startStub() {
     }
     const content = {
       line: replyTo(line),
+      face: '{"expression": "smile", "motion": null}',
       extractor: '{"items": []}',
       summary: JSON.stringify({ summary: SUMMARY }),
     }[kind];
@@ -60,6 +61,9 @@ export async function startStub() {
   return {
     origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     requests,
+    /** Those of one kind: a face is asked for beside each line. */
+    asked: (kind: StubRequest["kind"]) =>
+      requests.filter((request) => request.kind === kind),
     /** Never answers `line`; says whether it came and its caller hung up. */
     hold(line: string) {
       const hold = { received: false, closed: false };
@@ -78,5 +82,6 @@ function kindOf(messages: Message[]): StubRequest["kind"] {
   const instructions = messages[0]?.content ?? "";
   if (instructions.includes('{"items":')) return "extractor";
   if (instructions.includes('{"summary":')) return "summary";
+  if (instructions.includes('{"expression":')) return "face";
   return "line";
 }

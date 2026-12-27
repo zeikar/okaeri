@@ -11,7 +11,7 @@ import {
 } from "../../../server/error-kind";
 import { createProvider } from "../../../server/llm";
 import { turnPrompt } from "../../../server/turn-prompt";
-import { tabIdOf } from "../../../server/visit";
+import { FACE_CALL, tabIdOf } from "../../../server/visit";
 
 function notTheVisit(): Response {
   return Response.json(
@@ -92,6 +92,7 @@ export async function POST(request: Request) {
     }
   }
 
+  app.chats.get(FACE_CALL)?.abort();
   const call = new AbortController();
   app.chats.set(input.id, call);
   const signal = AbortSignal.any([call.signal, request.signal]);

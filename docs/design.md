@@ -57,9 +57,9 @@ Not brought over: the realtime session code and `useRealtimeSession.ts`,
 `decide-merge.ts`, `embedding.ts` and `promote.ts` (the LLM decides merges,
 4.2),
 `trigger.ts` (no checkpoints, 4.1), `relationship.ts` and
-`relationship-guidance.ts` (4.1), ikiru's avatar classifier on `/api/chat`
-and its `directionRole: "user"` override, which was for Gemini (her lines'
-directions stay at the system role), and anything that calls out of
+`relationship-guidance.ts` (4.1), ikiru's `directionRole: "user"` override,
+which was for Gemini (her lines' directions stay at the system role), and
+anything that calls out of
 the machine on its own (analytics, CDN fetches).
 
 ## 3. Decided
@@ -99,7 +99,9 @@ the machine on its own (analytics, CDN fetches).
   (`src/server/voice-worker.ts`), as it holds the thread it runs on. Its files,
   400 MB, are downloaded at the first opening from a pinned revision of
   Supertone's archive, checked by their hashes; Web Speech speaks until then.
-  The thread ends with the window, for the half gigabyte it holds. Voice input (STT) comes after the MVP.
+  The thread ends with the window, for the half gigabyte it holds. It is told
+  to end, not terminated: in the middle of ONNX Runtime's work that aborts the
+  whole app. A quit waits for it, up to three seconds. Voice input (STT) comes after the MVP.
 - **The LLM is swappable: a hosted API or a local model.** Every LLM call (her
   lines, closing a session, memory extraction) uses one LLM config (provider,
   endpoint, model, context size) on the server. One setting covers all, so
@@ -343,7 +345,13 @@ What the app itself writes there, and the cues of 4.3, is in the language she
 speaks (`src/conversation/wording.ts`: Korean for Kaeri, English for the rest).
 Told in English, Kaeri greeted in translated English ("다시 와서 좋다") in half
 of the samples, and in none told in Korean. Charivo's own few lines stay in
-English, which made no difference. The prompts whose answers she doesn't say
+English, which made no difference.
+
+Her situation says when the last conversation ended, on every line. Once this
+one has begun, it also says so: greeted back after her own greeting, she
+otherwise welcomed the user a second time ("또 왔네") in half of the samples.
+
+The prompts whose answers she doesn't say
 (closing a session, the notes) are in English for everyone.
 
 ### 4.3 Speaking first
@@ -497,7 +505,16 @@ than 30 seconds arrives, and an interrupt frees the server. Whether an
 aborted request frees the server also depends on the local server cancelling
 on disconnect.
 
-### 4.7 The scene and the weather
+### 4.7 Her face, the scene and the weather
+
+Her model declares its expressions and gestures, each with a description. As
+she starts a line, `@charivo/avatar`'s director asks her model which fit it
+(`/api/chat/face`), about 500 tokens a line, and holds the face until the line
+ends. She doesn't wait for the answer, which takes about a second and a half
+on OpenAI: her voice would start that much later. One later than five seconds
+is dropped, as the line is mostly said by then. Her mouth follows the sound of
+her own voice; Web Speech gives no sound to follow, so with it the mouth is
+only an imitation from the text.
 
 She is in her room, not on a blank stage. The sky is drawn in code for the
 local hour (dawn, day, dusk, night, stars), her room is an optional image in

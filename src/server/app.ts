@@ -45,10 +45,11 @@ export type App = {
   speaking: SpeakingFirst;
   /** The page that last claimed her, until its visit ends (visit.ts). */
   visit: string | null;
-  /** The model calls in flight for her lines, by their input's id. */
+  /** The model calls in flight for her lines, by their input's id,
+   * and for the face of the one she is saying (`FACE_CALL`). */
   chats: Map<string, AbortController>;
   /** The weather where the user is, when a location is set. */
-  weather: WeatherSource | null;
+  weather: Pick<WeatherSource, "current"> | null;
 };
 
 const realTimers: Timers = {
@@ -86,7 +87,7 @@ export type AppOptions = {
    */
   speakFirst?: () => boolean;
   /** None by default: only the server reads `OKAERI_LOCATION`. */
-  weather?: WeatherSource | null;
+  weather?: Pick<WeatherSource, "current"> | null;
 };
 
 /** The weather source `OKAERI_LOCATION` asks for, or none. */

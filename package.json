@@ -20,6 +20,7 @@
     "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "@charivo/avatar": "^0.7.4",
     "@charivo/core": "^0.46.0",
     "@charivo/llm": "^0.19.1",
     "@charivo/render": "^0.14.4",

@@ -11,6 +11,13 @@ import type { App } from "./app";
 
 const TAB_ID = /^[A-Za-z0-9-]{1,64}$/;
 
+/**
+ * The face being picked for her line (api/chat/face), among `App.chats`. A new
+ * input ends it, as a local server that answers one request at a time is
+ * wanted for her reply.
+ */
+export const FACE_CALL = "face";
+
 /** A page's id as it makes it at load (a UUID), or null. */
 export function tabIdOf(value: unknown): string | null {
   return typeof value === "string" && TAB_ID.test(value) ? value : null;

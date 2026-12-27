@@ -139,6 +139,7 @@ export function useCompanion({
     let disposed = false;
     let renderManager: RenderManager | null = null;
     let charivo: Charivo | null = null;
+    let disconnectFaces = () => {};
 
     // Before createCharivo the render manager has no owner to destroy it.
     const destroyOrphanRenderManager = async () => {
@@ -170,11 +171,17 @@ export function useCompanion({
           { createRenderManager },
           { createLLMManager, createCascadeBrain },
           { createRemoteLLMClient },
+          {
+            connectAvatarDirectorToPerformances,
+            createAvatarDirector,
+            createLLMAvatarClassifier,
+          },
         ] = await Promise.all([
           import("@charivo/render-iki"),
           import("@charivo/render"),
           import("@charivo/llm"),
           import("@charivo/llm/remote"),
+          import("@charivo/avatar"),
         ]);
         if (disposed) return;
 
@@ -218,6 +225,21 @@ export function useCompanion({
         });
         charivo = instance;
 
+        // The faces and gestures her model declares, picked for each line as
+        // she starts it. She doesn't wait for hers: it comes while she speaks.
+        disconnectFaces = connectAvatarDirectorToPerformances(
+          instance,
+          createAvatarDirector({
+            catalog: iki.getAvatarControlCatalog(),
+            classifier: createLLMAvatarClassifier(
+              createRemoteLLMClient({
+                apiEndpoint: `/api/chat/face?tab=${tab}`,
+              }),
+            ),
+            emitter: instance,
+          }),
+        );
+
         instance.on("tts:audio:start", () => {
           if (!disposed) setAudioActive(true);
         });
@@ -256,6 +278,7 @@ export function useCompanion({
     return () => {
       disposed = true;
       voiceLoading.abort();
+      disconnectFaces();
       stageRef.current = null;
       enteringRef.current = false;
       enteredRef.current = false;

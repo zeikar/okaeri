@@ -555,6 +555,13 @@ describe("POST /api/chat: only the visit's page", () => {
 describe("POST /api/chat: a call stopped while the model works", () => {
   const chats = () => (app.current as App).chats;
 
+  it("ends the last line's face at a new input", async () => {
+    const face = new AbortController();
+    chats().set("face", face);
+    await post(JSON_HEADERS);
+    expect(face.signal.aborted).toBe(true);
+  });
+
   // The abort can also land once the provider already has its answer.
   describe.each([
     ["rejects", () => Promise.reject(new Error("aborted"))],

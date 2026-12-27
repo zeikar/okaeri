@@ -114,10 +114,13 @@ test.describe("with a model", () => {
     const line = "I planted tomatoes today.";
     await say(line);
     await expect(page.getByText(replyTo(line))).toBeVisible();
-    expect(stub.requests.at(-1)?.messages.at(-1)).toEqual({
+    expect(stub.asked("line").at(-1)?.messages.at(-1)).toEqual({
       role: "user",
       content: line,
     });
+    await expect
+      .poll(() => stub.asked("face").at(-1)?.messages.at(-1)?.content)
+      .toBe(replyTo(line));
   });
 
   test("interrupting: a new line stops the model on the last one", async () => {
@@ -139,7 +142,9 @@ test.describe("with a model", () => {
       .toHaveLength(0);
     await expect
       .poll(() =>
-        stub.requests.map(({ kind }) => kind).filter((kind) => kind !== "line"),
+        stub.requests
+          .map(({ kind }) => kind)
+          .filter((kind) => kind !== "line" && kind !== "face"),
       )
       .toEqual(["extractor", "summary"]);
 
@@ -157,7 +162,7 @@ test.describe("with a model", () => {
     const line = "Do you remember what I planted?";
     await say(line);
     await expect(page.getByText(replyTo(line))).toBeVisible();
-    expect(stub.requests.at(-1)?.messages[0].content).toContain(SUMMARY);
+    expect(stub.asked("line").at(-1)?.messages[0].content).toContain(SUMMARY);
     expect(existsSync(join(userData, "okaeri.db"))).toBe(true);
   });
 

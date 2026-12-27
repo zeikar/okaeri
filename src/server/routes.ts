@@ -5,6 +5,7 @@ import { GET as background } from "../app/api/character/background/route";
 import { GET as model } from "../app/api/character/model/route";
 import { GET as character } from "../app/api/character/route";
 import { POST as chat } from "../app/api/chat/route";
+import { POST as face } from "../app/api/chat/face/route";
 import { POST as settled } from "../app/api/chat/settled/route";
 import { POST as memory } from "../app/api/memory/route";
 import { POST as settings } from "../app/api/settings/route";
@@ -21,6 +22,7 @@ const ROUTES = new Map<string, Handler>([
   ["GET /api/character/background", background],
   ["GET /api/character/model", model],
   ["POST /api/chat", chat],
+  ["POST /api/chat/face", face],
   ["POST /api/chat/settled", settled],
   ["POST /api/memory", memory],
   ["POST /api/settings", settings],
